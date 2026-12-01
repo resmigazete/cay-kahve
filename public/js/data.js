@@ -28,6 +28,13 @@ export function sortDrinks(list) {
     String(a.name).localeCompare(String(b.name), 'tr'));
 }
 
+// Sabit kullanıcılar: yöneticinin verdiği sıra; sırası olmayanlar sonda, ada göre.
+export function sortUsers(list) {
+  return [...list].sort((a, b) =>
+    (a.order ?? 1e9) - (b.order ?? 1e9) ||
+    String(a.name).localeCompare(String(b.name), 'tr'));
+}
+
 const SUGAR = { optionLabel: 'Şeker', optionChoices: ['Şekersiz', '1 şeker', '2 şeker', '3 şeker'] };
 
 // Başlangıç menüsü (yönetici "Başlangıç menüsünü yükle" ile ekler)
