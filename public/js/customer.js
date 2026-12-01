@@ -47,8 +47,15 @@ export function homeView(main, _args, ctx) {
 
   const special = importantDaysCard();
 
+  // Sepette unutulan ürün varsa ana ekranda hatırlat
+  const pendingCart = id && cart.count() > 0
+    ? h('a', { class: 'btn big cartbtn', href: '#/cart', style: { marginBottom: '12px' } },
+        h('span', {}, `🛒 Sepetinizde ${cart.count()} ürün var · Sipariş henüz verilmedi`),
+        h('small', {}, cart.all().map((l) => `${l.qty} ${l.name}`).join(', ') + ' · Siparişi tamamla →'))
+    : null;
+
   main.append(
-    banner, ...(special ? [special] : []), ...(who ? [who] : []),
+    banner, ...(pendingCart ? [pendingCart] : []), ...(special ? [special] : []), ...(who ? [who] : []),
     h('div', { class: 'stack' },
       h('a', { class: 'tile primary', href: id ? '#/order' : '#/who' },
         h('span', { class: 'ico' }, '☕'), h('span', {}, 'İçecek siparişi ver', h('small', {}, 'Çay, kahve ve diğer içecekler'))),
@@ -409,8 +416,22 @@ export function orderView(main, _args, ctx) {
       }, () => {})
     : () => {};
 
+  // Sepet doluyken menüden başka sayfaya geçilirse sor (sipariş unutulmasın)
+  const onLeaveClick = (e) => {
+    const n = cart.count();
+    if (!n) return;
+    const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    const href = a ? a.getAttribute('href') || '' : '';
+    if (!href.startsWith('#/') || href === '#/cart' || href === '#/order') return;
+    if (!confirm(`Sepetinizde ${n} ürün var, sipariş henüz verilmedi.\n\nYine de çıkılsın mı? (Sepetiniz 2 saat saklanır.)`)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  };
+  document.addEventListener('click', onLeaveClick, true);
+
   renderChips(); renderBanner(); refresh();
-  return () => { unsubDrinks(); unsubSettings(); unsubPhoto(); unsubLast(); bar.remove(); };
+  return () => { document.removeEventListener('click', onLeaveClick, true); unsubDrinks(); unsubSettings(); unsubPhoto(); unsubLast(); bar.remove(); };
 }
 
 // ============================================================
