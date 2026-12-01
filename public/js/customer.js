@@ -4,7 +4,7 @@ import { drinkArt } from './drink-art.js';
 import {
   db, session, collection, doc, getDoc, onSnapshot, query, where
 } from './firebase.js';
-import { STATUS, dataOf, categoryRank, sortDrinks, placeOrder, cancelOwnOrder, callStaff, cancelCall } from './data.js';
+import { STATUS, dataOf, sortUsers, categoryRank, sortDrinks, placeOrder, cancelOwnOrder, callStaff, cancelCall } from './data.js';
 import * as store from './store.js';
 import { cart, lineKey } from './store.js';
 import { today as holidayToday, upcoming as holidayUpcoming } from './resmi-tatiller.js';
@@ -163,7 +163,7 @@ export function whoView(main, _args, ctx) {
     h('p', { class: 'muted small', style: { marginTop: '18px' } }, 'Misafir misiniz? Masadaki QR kodu telefonunuzun kamerasıyla okutun.')
   );
   return onSnapshot(collection(db, 'users'), (snap) => {
-    const users = snap.docs.map(dataOf).sort((a, b) => String(a.name).localeCompare(String(b.name), 'tr'));
+    const users = sortUsers(snap.docs.map(dataOf));
     list.replaceChildren(...(users.length
       ? users.map((u) => h('button', {
           class: 'btn big alt',

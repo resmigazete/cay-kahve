@@ -10,7 +10,7 @@ import {
 } from './util.js';
 import { drinkArt } from './drink-art.js';
 import {
-  STATUS, FLOW, OPEN_STATUSES, dataOf, sortDrinks, categoryRank, DEFAULT_DRINKS, setOrderStatus, answerCall
+  STATUS, FLOW, OPEN_STATUSES, dataOf, sortUsers, sortDrinks, categoryRank, DEFAULT_DRINKS, setOrderStatus, answerCall
 } from './data.js';
 import { computeStats, itemsText, orderDrinkCount } from './stats.js';
 import { drawQr } from './qr.js';
@@ -634,6 +634,7 @@ function drinkForm(d, all) {
 function usersTab(box) {
   const nameInput = h('input', { class: 'input', placeholder: 'Yeni kişi adı', maxlength: '40' });
   const list = h('div', { class: 'list' });
+  let current = []; // ekrandaki sırayla kişiler
   let newPhoto = '';
   const newPhotoInput = h('input', { type: 'file', accept: 'image/*', style: { display: 'none' } });
   const newPhotoBtn = h('button', { class: 'btn ghost', type: 'button', onclick: () => newPhotoInput.click() }, '📷 Fotoğraf');
@@ -649,6 +650,8 @@ function usersTab(box) {
     try {
       const data = { name, createdAt: serverTimestamp() };
       if (newPhoto) data.photo = newPhoto;
+      // Elle sıralama yapıldıysa yeni kişi listenin sonuna eklenir
+      if (current.some((u) => u.order != null)) data.order = Math.max(...current.map((u) => u.order ?? 0)) + 1;
       await addDoc(collection(db, 'users'), data);
       nameInput.value = ''; newPhoto = ''; newPhotoBtn.textContent = '📷 Fotoğraf';
       toast('Kişi eklendi', 'ok');
@@ -671,17 +674,37 @@ function usersTab(box) {
     input.click();
   };
 
+  // Kişiyi bir yukarı (-1) veya aşağı (+1) taşır; tüm sıra numaraları tek seferde kaydedilir
+  const move = async (id, step) => {
+    const next = [...current];
+    const i = next.findIndex((u) => u.id === id);
+    const j = i + step;
+    if (i < 0 || j < 0 || j >= next.length) return;
+    [next[i], next[j]] = [next[j], next[i]];
+    try {
+      const batch = writeBatch(db);
+      next.forEach((u, k) => { if (u.order !== k + 1) batch.update(doc(db, 'users', u.id), { order: k + 1 }); });
+      await batch.commit();
+    } catch (e) { errToast(e); }
+  };
+
   box.append(
+    h('p', { class: 'muted' }, 'Sırayı ▲ ▼ düğmeleriyle değiştirin; ad seçme ekranında da aynı sıra görünür.'),
     h('p', { class: 'muted' }, 'Sabit kullanıcılar uygulamada kendi adlarını seçerek veya kişisel bağlantılarıyla sipariş verir. Fotoğraf eklemek için kişinin simgesine dokunun.'),
     h('div', { class: 'toolbar' }, nameInput, newPhotoBtn, newPhotoInput, h('button', { class: 'btn', onclick: add }, '+ Ekle')),
     list);
 
   return onSnapshot(collection(db, 'users'), (snap) => {
-    const users = snap.docs.map(dataOf).sort((a, b) => String(a.name).localeCompare(String(b.name), 'tr'));
-    list.replaceChildren(...(users.length ? users.map((u) => h('div', { class: 'item-row' },
+    const users = sortUsers(snap.docs.map(dataOf));
+    current = users;
+    list.replaceChildren(...(users.length ? users.map((u, i) => h('div', { class: 'item-row user-row' },
+      h('div', { class: 'move-btns' },
+        h('button', { class: 'move-btn', type: 'button', disabled: i === 0, title: 'Yukarı taşı', 'aria-label': `${u.name} yukarı taşı`, onclick: () => move(u.id, -1) }, '▲'),
+        h('button', { class: 'move-btn', type: 'button', disabled: i === users.length - 1, title: 'Aşağı taşı', 'aria-label': `${u.name} aşağı taşı`, onclick: () => move(u.id, 1) }, '▼')),
       h('div', { class: 'ico' },
         h('button', { class: 'avatar-btn', type: 'button', title: 'Fotoğraf ekle / değiştir', 'aria-label': 'Fotoğraf ekle veya değiştir', onclick: () => pickPhoto(u) }, avatar(u.name, u.photo, 40))),
       h('div', { class: 'txt' }, h('b', {}, u.name), h('span', { class: 'linkbox' }, `${baseUrl()}#/u/${u.id}`)),
+      h('div', { class: 'user-actions' },
       u.photo ? h('button', { class: 'icon-btn', 'aria-label': 'Fotoğrafı kaldır', title: 'Fotoğrafı kaldır', onclick: async () => {
         try { await updateDoc(doc(db, 'users', u.id), { photo: deleteField() }); toast('Fotoğraf kaldırıldı', 'ok'); } catch (e) { errToast(e); }
       } }, '🖼️✖') : null,
@@ -690,7 +713,7 @@ function usersTab(box) {
       h('button', { class: 'icon-btn', 'aria-label': 'Sil', onclick: async () => {
         if (!confirm(`"${u.name}" silinsin mi? Geçmiş siparişleri raporlarda kalır.`)) return;
         try { await deleteDoc(doc(db, 'users', u.id)); toast('Silindi', 'ok'); } catch (e) { errToast(e); }
-      } }, '🗑'))) : [h('div', { class: 'empty' }, 'Henüz kişi yok. Yukarıdan ekleyin (4-5 kişi).')]));
+      } }, '🗑')))) : [h('div', { class: 'empty' }, 'Henüz kişi yok. Yukarıdan ekleyin (4-5 kişi).')]));
   }, errToast);
 }
 
