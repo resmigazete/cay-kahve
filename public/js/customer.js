@@ -359,13 +359,28 @@ export function orderView(main, _args, ctx) {
 
   function refresh() { renderGrid(); renderBar(); }
 
-  // Sepet sayfasına gitmeden menüde açılan onay penceresi: özet + not + gönder
+  // Sepet sayfasına gitmeden menüde açılan onay penceresi: düzenle (adet/sil), başka içecek ekle, not, gönder
   let closeConfirm = null;
   function openConfirm() {
     if (!cart.count() || !isOpen()) return;
     const note = h('textarea', { class: 'input', maxlength: '300', placeholder: 'Not (isteğe bağlı): Örn: Sıcak olsun, odaya getirin…' });
     const alertBox = h('div');
-    const send = h('button', { class: 'btn big ok', type: 'button' }, '✔ Siparişi onayla');
+    const linesBox = h('div');
+    const send = h('button', { class: 'btn big ok', type: 'button' });
+    const addMore = h('button', { class: 'btn big ghost', type: 'button', onclick: () => { if (closeConfirm) closeConfirm(); } }, '+ Başka içecek ekle');
+
+    function renderLines() {
+      if (cart.count() === 0) { if (closeConfirm) closeConfirm(); refresh(); return; }
+      linesBox.replaceChildren(...cart.all().map((l) => h('div', { class: 'line' },
+        h('div', { class: 'ico' }, drinkArt({ name: l.name, icon: l.icon, category: l.category }, 40)),
+        h('div', { class: 'txt' }, h('b', {}, l.name), l.option ? h('span', {}, `${l.optionLabel ? l.optionLabel + ': ' : ''}${l.option}`) : null),
+        h('div', { class: 'stepper' },
+          h('button', { type: 'button', 'aria-label': l.qty === 1 ? 'Kaldır' : 'Azalt', onclick: () => { cart.setQty(l.key, l.qty - 1); renderLines(); refresh(); } }, l.qty === 1 ? '🗑' : '−'),
+          h('span', {}, l.qty),
+          h('button', { type: 'button', 'aria-label': 'Arttır', onclick: () => { cart.setQty(l.key, l.qty + 1); renderLines(); refresh(); } }, '+')))));
+      if (!send.disabled) send.textContent = `✔ Siparişi onayla · ${cart.count()} adet`;
+    }
+
     send.onclick = async () => {
       send.disabled = true; send.textContent = 'Gönderiliyor…';
       try {
@@ -374,15 +389,14 @@ export function orderView(main, _args, ctx) {
         if (close) close();
       } catch (e) {
         console.error(e);
-        send.disabled = false; send.textContent = '✔ Siparişi onayla';
+        send.disabled = false; renderLines();
         alertBox.replaceChildren(h('div', { class: 'alert err' }, sendErrText(e)));
       }
     };
     closeConfirm = modal('Siparişi onayla', h('div', { class: 'stack' },
       h('div', { class: 'muted' }, 'Sipariş sahibi: ', h('b', {}, id.name)),
-      h('ul', { class: 'items' }, cart.all().map((l) => h('li', {},
-        h('b', {}, `${l.qty}×`), ' ', l.name, l.option ? h('span', { class: 'opt-txt' }, ` (${l.option})`) : null))),
-      note, alertBox, send), { onClose: () => { closeConfirm = null; } });
+      linesBox, addMore, note, alertBox, send), { onClose: () => { closeConfirm = null; } });
+    renderLines();
   }
 
   function openSheet(d) {
