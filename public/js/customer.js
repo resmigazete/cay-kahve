@@ -237,6 +237,19 @@ export async function guestView(main, [qrId], ctx) {
 // ============================================================
 //  SİPARİŞ EKRANI (menü)
 // ============================================================
+// Sepeti siparişe çevirir; sepeti temizler ve "sipariş alındı" ekranına gider.
+async function sendCart(id, note) {
+  const items = cart.all().map((l) => ({
+    drinkId: l.drinkId, name: l.name, option: l.option, optionLabel: l.optionLabel, qty: l.qty
+  }));
+  const res = await placeOrder({ identity: id, items, note });
+  cart.clear();
+  location.hash = `#/done/${res.id}`;
+}
+const sendErrText = (e) => (e.code === 'permission-denied'
+  ? 'Sipariş gönderilemedi. Sipariş alımı kapatılmış olabilir; lütfen daha sonra tekrar deneyin.'
+  : 'Sipariş gönderilemedi: ' + (e.message || e.code));
+
 export function orderView(main, _args, ctx) {
   const id = store.getIdentity();
   if (!id) { location.replace('#/who'); return; }
@@ -290,8 +303,8 @@ export function orderView(main, _args, ctx) {
   function renderBar() {
     const n = cart.count();
     bar.replaceChildren(n > 0
-      ? h('a', { class: 'btn big cartbtn', href: '#/cart' },
-          h('span', {}, `🛒 Sepeti gör · ${n} adet →`),
+      ? h('button', { class: 'btn big cartbtn ok', type: 'button', onclick: openConfirm },
+          h('span', {}, `✔ Siparişi gönder · ${n} adet`),
           h('small', {}, cart.all().map((l) => `${l.qty} ${l.name}`).join(', ')))
       : '');
     bar.style.display = n > 0 ? '' : 'none';
@@ -345,6 +358,32 @@ export function orderView(main, _args, ctx) {
   }
 
   function refresh() { renderGrid(); renderBar(); }
+
+  // Sepet sayfasına gitmeden menüde açılan onay penceresi: özet + not + gönder
+  let closeConfirm = null;
+  function openConfirm() {
+    if (!cart.count() || !isOpen()) return;
+    const note = h('textarea', { class: 'input', maxlength: '300', placeholder: 'Not (isteğe bağlı): Örn: Sıcak olsun, odaya getirin…' });
+    const alertBox = h('div');
+    const send = h('button', { class: 'btn big ok', type: 'button' }, '✔ Siparişi onayla');
+    send.onclick = async () => {
+      send.disabled = true; send.textContent = 'Gönderiliyor…';
+      try {
+        const close = closeConfirm; closeConfirm = null;
+        try { await sendCart(id, note.value.trim()); } catch (err) { closeConfirm = close; throw err; }
+        if (close) close();
+      } catch (e) {
+        console.error(e);
+        send.disabled = false; send.textContent = '✔ Siparişi onayla';
+        alertBox.replaceChildren(h('div', { class: 'alert err' }, sendErrText(e)));
+      }
+    };
+    closeConfirm = modal('Siparişi onayla', h('div', { class: 'stack' },
+      h('div', { class: 'muted' }, 'Sipariş sahibi: ', h('b', {}, id.name)),
+      h('ul', { class: 'items' }, cart.all().map((l) => h('li', {},
+        h('b', {}, `${l.qty}×`), ' ', l.name, l.option ? h('span', { class: 'opt-txt' }, ` (${l.option})`) : null))),
+      note, alertBox, send), { onClose: () => { closeConfirm = null; } });
+  }
 
   function openSheet(d) {
     let opt = d.optionChoices[0];
@@ -407,7 +446,7 @@ export function orderView(main, _args, ctx) {
   document.addEventListener('click', onLeaveClick, true);
 
   renderChips(); renderBanner(); refresh();
-  return () => { document.removeEventListener('click', onLeaveClick, true); unsubDrinks(); unsubSettings(); unsubPhoto(); unsubLast(); bar.remove(); };
+  return () => { if (closeConfirm) closeConfirm(); document.removeEventListener('click', onLeaveClick, true); unsubDrinks(); unsubSettings(); unsubPhoto(); unsubLast(); bar.remove(); };
 }
 
 // ============================================================
@@ -440,20 +479,12 @@ export function cartView(main, _args, ctx) {
     confirmBtn.disabled = true;
     confirmBtn.textContent = 'Gönderiliyor…';
     try {
-      const items = cart.all().map((l) => ({
-        drinkId: l.drinkId, name: l.name, option: l.option, optionLabel: l.optionLabel, qty: l.qty
-      }));
-      const res = await placeOrder({ identity: id, items, note: note.value.trim() });
-      cart.clear();
-      location.hash = `#/done/${res.id}`;
+      await sendCart(id, note.value.trim());
     } catch (e) {
       console.error(e);
       confirmBtn.disabled = false;
       confirmBtn.textContent = '✔ Siparişi onayla';
-      alertBox.replaceChildren(h('div', { class: 'alert err' },
-        e.code === 'permission-denied'
-          ? 'Sipariş gönderilemedi. Sipariş alımı kapatılmış olabilir; lütfen daha sonra tekrar deneyin.'
-          : 'Sipariş gönderilemedi: ' + (e.message || e.code)));
+      alertBox.replaceChildren(h('div', { class: 'alert err' }, sendErrText(e)));
     }
   };
 
@@ -506,9 +537,15 @@ export function doneView(main, [orderId], ctx) {
     box.replaceChildren(
       h('div', { class: 'check' }, '✅'),
       h('h2', {}, 'Siparişiniz alındı!'),
-      h('div', { class: 'muted' }, 'Sipariş numaranız'),
-      h('div', { class: 'num' }, '#' + o.number),
-      h('div', {}, h('span', { class: `status s-${o.status}` }, CUSTOMER_LABEL[o.status])),
+      ...(o.customerType === 'guest'
+        // Misafir: ad ve yer öne çıkar; numara küçük, ikincil bilgi
+        ? [h('div', { class: 'guest-name' }, o.name),
+           o.qrName ? h('div', { class: 'guest-place' }, '📍 ' + o.qrName) : null,
+           h('div', {}, h('span', { class: `status s-${o.status}` }, CUSTOMER_LABEL[o.status])),
+           h('div', { class: 'muted small', style: { marginTop: '6px' } }, 'Sipariş no: #' + o.number)]
+        : [h('div', { class: 'muted' }, 'Sipariş numaranız'),
+           h('div', { class: 'num' }, '#' + o.number),
+           h('div', {}, h('span', { class: `status s-${o.status}` }, CUSTOMER_LABEL[o.status]))]),
       h('ul', { class: 'items', style: { textAlign: 'left', maxWidth: '320px', margin: '16px auto 0' } },
         o.items.map((i) => h('li', {}, h('b', {}, `${i.qty}×`), ' ', i.name, i.option ? h('span', { class: 'opt-txt' }, ` (${i.option})`) : null))));
   }, errToast);
