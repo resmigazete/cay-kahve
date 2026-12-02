@@ -385,3 +385,9 @@ body.is-offline .sticky-head { top: calc(96px + env(safe-area-inset-top, 0px)); 
 .move-btn[disabled] { opacity: .3; cursor: default; }
 .user-actions { display: flex; flex-basis: 100%; justify-content: flex-end; align-items: center; gap: 12px; }
 .user-row .linkbox { overflow-wrap: anywhere; }
+
+/* Yönetici: uygulamayı açık tutan görevliler */
+.presence { margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: #e7f6ee; color: #14532d; font-size: .9rem; font-weight: 600; }
+.presence.none { background: #f1f5f4; color: #475569; font-weight: 500; }
+.presence-state { display: block; color: #64748b; }
+.presence-state.on { color: #15803d; font-weight: 700; }

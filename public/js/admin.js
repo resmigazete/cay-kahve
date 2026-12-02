@@ -19,6 +19,20 @@ import { pushSupport, pushPermission, hasToken, enablePush, refreshPush, release
 const errToast = (e) => { console.error(e); toast('Hata: ' + (e.code || e.message), 'err', 5000); };
 const baseUrl = () => location.href.split('#')[0];
 // Görevli profil görseli: cinsiyete göre avatar (belirtilmemişse nötr)
+// Görevli varlığı: ekran açıkken 60 sn'de bir kalp atışı yazılır; 150 sn içinde ise "açık" sayılır.
+const PRESENCE_FRESH_MS = 150000;
+const presenceOpen = (p) => !!p && p.visible === true && Date.now() - (toDate(p.lastSeen)?.getTime() ?? 0) < PRESENCE_FRESH_MS;
+const presenceText = (p) => {
+  if (!p) return 'Henüz açmadı';
+  if (presenceOpen(p)) return '🟢 Açık';
+  const d = toDate(p.lastSeen);
+  if (!d) return '⚪ Son görülme: …';
+  const today = d.toDateString() === new Date().toDateString();
+  return '⚪ Son görülme: ' + (today ? fmtTime(d) : d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) + ' ' + fmtTime(d));
+};
+async function dropPresence() {
+  try { if (session.user) await deleteDoc(doc(db, 'presence', session.user.uid)); } catch { /* yoksay */ }
+}
 const staffIcon = (g) => (g === 'female' ? '👩‍🍳' : g === 'male' ? '👨‍🍳' : '🧑‍🍳');
 
 export function adminView(main, [tab], ctx) {
@@ -108,7 +122,26 @@ function panel(main, startTab) {
   const body = h('div');
   const callBox = h('div', { class: 'call-box' });
   const pushBox = h('div');
-  main.append(h('div', { class: 'sticky-head' }, callBox, banner, pushBox, tabsBar), body);
+  const presBox = h('div', { class: 'presence' });
+  main.append(h('div', { class: 'sticky-head' }, callBox, banner, pushBox, session.isAdmin ? presBox : null, tabsBar), body);
+
+  // ---- Görevli varlığı ----
+  let presence = [];
+  const renderPresence = () => {
+    const open = presence.filter(presenceOpen).map((p) => p.name).sort((a, b) => String(a).localeCompare(String(b), 'tr'));
+    presBox.textContent = open.length ? `🧑‍🍳 Uygulamayı açık tutan görevli: ${open.join(', ')}` : '🧑‍🍳 Şu an uygulaması açık görevli yok';
+    presBox.classList.toggle('none', !open.length);
+  };
+  const beat = () => {
+    if (!session.isStaff || !session.user) return;
+    setDoc(doc(db, 'presence', session.user.uid), {
+      name: session.staffName || 'Görevli', visible: document.visibilityState === 'visible', lastSeen: serverTimestamp()
+    }).catch(() => {});
+  };
+  const unsubPresence = session.isAdmin
+    ? onSnapshot(collection(db, 'presence'), (snap) => { presence = snap.docs.map(dataOf); renderPresence(); }, () => {})
+    : () => {};
+  const presTimer = setInterval(() => { if (session.isStaff) beat(); else if (session.isAdmin) renderPresence(); }, session.isAdmin ? 30000 : 60000);
 
   // ---- Arka plan bildirimi (ekran kapalıyken de sipariş/çağrı uyarısı) ----
   function renderPush() {
@@ -210,7 +243,7 @@ function panel(main, startTab) {
           }
         } }, '🔑 Şifremi değiştir'),
         h('button', { class: 'tab', onclick: async () => {
-          try { await releasePush(); await signOut(auth); } catch (e) { errToast(e); }
+          try { await dropPresence(); await releasePush(); await signOut(auth); } catch (e) { errToast(e); }
         } }, '🚪 Çıkış')]));
   }
 
@@ -285,10 +318,11 @@ function panel(main, startTab) {
       }
     } catch { /* yoksay */ }
   };
-  const onVisible = () => { if (document.visibilityState === 'visible') lockScreen(); };
+  const onVisible = () => { beat(); if (document.visibilityState === 'visible') lockScreen(); };
   document.addEventListener('visibilitychange', onVisible);
   lockScreen();
 
+  beat();
   startToday();
   startCalls();
   renderTabs();
@@ -300,6 +334,8 @@ function panel(main, startTab) {
     clearInterval(callTimer);
     if (unsubCalls) unsubCalls();
     clearInterval(titleTimer);
+    clearInterval(presTimer);
+    unsubPresence();
     document.title = baseTitle;
     document.removeEventListener('visibilitychange', onVisible);
     if (wake) { wake.release().catch(() => {}); wake = null; }
@@ -776,8 +812,19 @@ function staffTab(box) {
     h('form', { class: 'stack', style: { maxWidth: '520px' }, onsubmit: add }, nameInput, userInput, h('label', { class: 'field' }, 'Profil görseli', genderSel), passInput, addBtn),
     list);
 
-  return onSnapshot(collection(db, 'staff'), (snap) => {
-    const rows = snap.docs.map(dataOf).sort((a, b) => String(a.name).localeCompare(String(b.name), 'tr'));
+  let staffRows = [];
+  let pres = {};
+  const unsubPres = onSnapshot(collection(db, 'presence'), (snap) => {
+    pres = Object.fromEntries(snap.docs.map((d) => [d.id, dataOf(d)]));
+    renderStaff();
+  }, () => {});
+  const presTick = setInterval(() => renderStaff(), 30000);
+  const unsubStaff = onSnapshot(collection(db, 'staff'), (snap) => {
+    staffRows = snap.docs.map(dataOf).sort((a, b) => String(a.name).localeCompare(String(b.name), 'tr'));
+    renderStaff();
+  }, errToast);
+  function renderStaff() {
+    const rows = staffRows;
     list.replaceChildren(...(rows.length ? rows.map((s) => h('div', { class: 'item-row' + (s.active === false ? ' off' : '') },
       h('div', {
         class: 'ico', title: 'Profil görselini değiştir', style: { cursor: 'pointer' },
@@ -785,7 +832,8 @@ function staffTab(box) {
           try { await updateDoc(doc(db, 'staff', s.id), { gender: s.gender === 'female' ? 'male' : 'female' }); } catch (err) { errToast(err); }
         }
       }, staffIcon(s.gender)),
-      h('div', { class: 'txt' }, h('b', {}, s.name), h('span', { class: 'muted small' }, s.username || s.email || '')),
+      h('div', { class: 'txt' }, h('b', {}, s.name), h('span', { class: 'muted small' }, s.username || s.email || ''),
+        h('span', { class: 'small presence-state' + (presenceOpen(pres[s.id]) ? ' on' : '') }, presenceText(pres[s.id]))),
       h('label', { class: 'switch', title: 'Aktif / Pasif' },
         h('input', { type: 'checkbox', checked: s.active !== false, onchange: async (e) => {
           try { await updateDoc(doc(db, 'staff', s.id), { active: e.target.checked }); } catch (err) { errToast(err); e.target.checked = !e.target.checked; }
@@ -794,7 +842,8 @@ function staffTab(box) {
         if (!confirm(`"${s.name}" görevli listesinden silinsin mi? Hesabın hiçbir yetkisi kalmaz.\n\nNot: Kullanıcı adı rezerve kalır. Aynı adı sonradan yeniden eklemek için hesabın şifresini girmeniz gerekir.`)) return;
         try { await deleteDoc(doc(db, 'staff', s.id)); toast('Silindi', 'ok'); } catch (err) { errToast(err); }
       } }, '🗑'))) : [h('div', { class: 'empty' }, 'Henüz görevli yok. Yukarıdan ekleyin.')]));
-  }, errToast);
+  }
+  return () => { unsubPres(); unsubStaff(); clearInterval(presTick); };
 }
 
 // ============================================================
