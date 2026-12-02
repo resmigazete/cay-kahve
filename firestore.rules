@@ -57,6 +57,18 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // ---------- Görevli varlığı (uygulamayı kim açık tutuyor) ----------
+    // Belge kimliği = görevlinin uid'i. Görevli yalnızca kendi kaydını yazar; yalnızca yönetici okur.
+    match /presence/{uid} {
+      allow read: if isAdmin();
+      allow create, update: if isStaff() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'visible', 'lastSeen'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.visible is bool
+        && request.resource.data.lastSeen == request.time;
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == uid);
+    }
+
     // ---------- Arka plan bildirim jetonları (cihaz başına bir belge; belge kimliği = FCM jetonu) ----------
     // Yalnızca yönetici/görevli kendi hesabına bağlı jeton yazar; bildirimi sunucu (Admin SDK) gönderir.
     match /pushTokens/{token} {
