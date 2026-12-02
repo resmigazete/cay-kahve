@@ -551,15 +551,11 @@ export function doneView(main, [orderId], ctx) {
     box.replaceChildren(
       h('div', { class: 'check' }, '✅'),
       h('h2', {}, 'Siparişiniz alındı!'),
-      ...(o.customerType === 'guest'
-        // Misafir: ad ve yer öne çıkar; numara küçük, ikincil bilgi
-        ? [h('div', { class: 'guest-name' }, o.name),
-           o.qrName ? h('div', { class: 'guest-place' }, '📍 ' + o.qrName) : null,
-           h('div', {}, h('span', { class: `status s-${o.status}` }, CUSTOMER_LABEL[o.status])),
-           h('div', { class: 'muted small', style: { marginTop: '6px' } }, 'Sipariş no: #' + o.number)]
-        : [h('div', { class: 'muted' }, 'Sipariş numaranız'),
-           h('div', { class: 'num' }, '#' + o.number),
-           h('div', {}, h('span', { class: `status s-${o.status}` }, CUSTOMER_LABEL[o.status]))]),
+      // Ad (ve misafirse yer) öne çıkar; sipariş numarası küçük, ikincil bilgi
+      h('div', { class: 'guest-name' }, o.name),
+      ...(o.customerType === 'guest' && o.qrName ? [h('div', { class: 'guest-place' }, '📍 ' + o.qrName)] : []),
+      h('div', {}, h('span', { class: `status s-${o.status}` }, CUSTOMER_LABEL[o.status])),
+      h('div', { class: 'muted small', style: { marginTop: '6px' } }, 'Sipariş no: #' + o.number),
       h('ul', { class: 'items', style: { textAlign: 'left', maxWidth: '320px', margin: '16px auto 0' } },
         o.items.map((i) => h('li', {}, h('b', {}, `${i.qty}×`), ' ', i.name, i.option ? h('span', { class: 'opt-txt' }, ` (${i.option})`) : null))));
   }, errToast);
