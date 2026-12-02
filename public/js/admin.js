@@ -102,7 +102,7 @@ function loginView(main) {
 // ============================================================
 const TABS = [
   ['orders', '🧾 Siparişler'], ['menu', '☕ Menü'], ['users', '👥 Kişiler'],
-  ['qr', '🔳 QR Kodlar'], ['reports', '📊 Raporlar'], ['staff', '🧑‍🍳 Görevliler'], ['settings', '⚙️ Ayarlar']
+  ['calls', '🛎️ Çağrılar'], ['qr', '🔳 QR Kodlar'], ['reports', '📊 Raporlar'], ['staff', '🧑‍🍳 Görevliler'], ['settings', '⚙️ Ayarlar']
 ];
 // Görevli yalnızca Siparişler sekmesini görür (asıl engel firestore.rules'taki isStaff kuralıdır).
 const STAFF_TABS = TABS.filter(([k]) => k === 'orders');
@@ -183,7 +183,7 @@ function panel(main, startTab) {
         h('small', {}, `${fmtTime(c.createdAt)} · ${durText(minutesBetween(c.createdAt, new Date()))} önce`)),
       h('button', { class: 'btn sm', type: 'button', onclick: async (e) => {
         e.currentTarget.disabled = true;
-        try { await answerCall(c.id, session.isAdmin ? 'Yönetici' : session.staffName); } catch (err) { errToast(err); e.currentTarget.disabled = false; }
+        try { await answerCall(c.id, session.isAdmin ? 'Yönetici' : session.staffName, c.logId); } catch (err) { errToast(err); e.currentTarget.disabled = false; }
       } }, '✓ İlgilendim'))));
   }
 
@@ -257,7 +257,7 @@ function panel(main, startTab) {
   function mountTab() {
     if (tabCleanup) { try { tabCleanup(); } catch (e) { console.error(e); } tabCleanup = null; }
     body.replaceChildren();
-    const fn = { orders: ordersTab, menu: menuTab, users: usersTab, qr: qrTab, reports: reportsTab, staff: staffTab, settings: settingsTab }[current];
+    const fn = { orders: ordersTab, menu: menuTab, users: usersTab, qr: qrTab, reports: reportsTab, staff: staffTab, settings: settingsTab, calls: callsTab }[current];
     tabCleanup = fn(body, P) || null;
   }
 
@@ -662,6 +662,66 @@ function drinkForm(d, all) {
     h('label', { class: 'row' }, h('span', { class: 'switch' }, f.active, h('span', { class: 'slider' })), h('b', {}, 'Aktif (siparişe açık)')),
     save);
   const close = modal(isNew ? 'Yeni içecek' : 'İçeceği düzenle', form);
+}
+
+// ============================================================
+//  ÇAĞRILAR (personel çağrı geçmişi)
+// ============================================================
+const CALL_LABEL = { open: 'Açık', done: 'İlgilenildi', cancelled: 'İptal' };
+const CALL_STALE_MIN = 5; // bu süreyi aşan açık çağrı "cevapsız" sayılır
+
+function callsTab(box, P) {
+  let date = P.today();
+  let rows = [];
+  const dateInput = h('input', { class: 'input', type: 'date', value: date, max: P.today(),
+    onchange: () => { date = dateInput.value || P.today(); subscribe(); } });
+  const summary = h('div', { class: 'muted', style: { margin: '8px 0' } });
+  const list = h('div', { class: 'list' });
+  let unsub = null;
+
+  const stateOf = (c) => {
+    if (c.status === 'open') return minutesBetween(c.createdAt, new Date()) >= CALL_STALE_MIN ? 'stale' : 'open';
+    return c.status;
+  };
+
+  function render() {
+    const sorted = [...rows].sort((a, b) => (toDate(b.createdAt)?.getTime() ?? Date.now()) - (toDate(a.createdAt)?.getTime() ?? Date.now()));
+    const count = (k) => sorted.filter((c) => stateOf(c) === k || (k === 'open' && stateOf(c) === 'stale')).length;
+    summary.textContent = sorted.length
+      ? `Toplam ${sorted.length} çağrı · ${count('done')} ilgilenildi · ${count('cancelled')} iptal · ${count('open')} açık`
+      : '';
+    list.replaceChildren(...(sorted.length ? sorted.map((c) => {
+      const st = stateOf(c);
+      const wait = c.status === 'done' ? minutesBetween(c.createdAt, c.handledAt) : null;
+      const detail = [
+        c.qrName ? '📍 ' + c.qrName : null,
+        c.message || null,
+        c.status === 'done' ? `${c.handledBy || 'Görevli'} ilgilendi${wait != null ? ' · ' + durText(wait) + ' içinde' : ''}` : null,
+        st === 'stale' ? `${durText(minutesBetween(c.createdAt, new Date()))} bekliyor, cevapsız` : null
+      ].filter(Boolean).join(' · ');
+      return h('div', { class: 'item-row call-log' + (st === 'stale' ? ' stale' : '') },
+        h('div', { class: 'call-time' }, fmtTime(c.createdAt)),
+        h('div', { class: 'txt' }, h('b', {}, c.name), h('span', { class: 'muted small' }, detail)),
+        h('span', { class: `call-state s-${st}` }, st === 'stale' ? 'Cevapsız' : CALL_LABEL[c.status] || c.status));
+    }) : [h('div', { class: 'empty' }, 'Bu tarihte çağrı yok.')]));
+  }
+
+  function subscribe() {
+    if (unsub) unsub();
+    unsub = onSnapshot(query(collection(db, 'callLog'), where('dayKey', '==', date)), (snap) => {
+      rows = snap.docs.map(dataOf); render();
+    }, errToast);
+  }
+
+  box.append(
+    h('p', { class: 'muted' }, 'Personel çağrıları gün gün kaydedilir. Bu özelliğin açıldığı andan önceki çağrılar listelenmez.'),
+    h('div', { class: 'toolbar' },
+      h('button', { class: 'btn sm ghost', onclick: () => { date = P.today(); dateInput.value = date; subscribe(); } }, 'Bugün'),
+      dateInput),
+    summary, list);
+  subscribe();
+  const tick = setInterval(render, 30000); // açık çağrıların bekleme süresi güncellensin
+  return () => { if (unsub) unsub(); clearInterval(tick); };
 }
 
 // ============================================================

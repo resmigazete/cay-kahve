@@ -118,7 +118,7 @@ service cloud.firestore {
     // Yeni çağrı: önceki kapanmışsa 30 sn sonra, kapanmamışsa (cevapsız) 5 dk sonra tekrar gönderilebilir.
     function validCall() {
       let d = request.resource.data;
-      return d.keys().hasOnly(['ownerUid', 'name', 'customerType', 'qrName', 'message', 'status', 'createdAt'])
+      return d.keys().hasOnly(['ownerUid', 'name', 'customerType', 'qrName', 'message', 'status', 'createdAt', 'logId'])
         && d.keys().hasAll(['ownerUid', 'name', 'customerType', 'status', 'createdAt'])
         && d.ownerUid == request.auth.uid
         && d.status == 'open'
@@ -149,6 +149,40 @@ service cloud.firestore {
         || ((isAdmin() || isStaff())
           && request.resource.data.status == 'done'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'handledAt', 'handledBy']));
+
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Çağrı geçmişi ----------
+    // Her çağrı ayrı kayıttır. Oluşturma, aynı işlemde yazılan /calls/{uid} belgesine bağlıdır
+    // (o belge 30 sn / 5 dk hız sınırıyla korunur), böylece geçmiş kaydı spam'lenemez.
+    match /callLog/{logId} {
+      allow read: if isAdmin() || isStaff();
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'name', 'customerType', 'qrName', 'message', 'dayKey', 'status', 'createdAt'])
+        && request.resource.data.keys().hasAll(['ownerUid', 'name', 'customerType', 'dayKey', 'status', 'createdAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.customerType == 'user'
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+        && request.resource.data.dayKey is string && request.resource.data.dayKey.size() == 10
+        && (!('qrName' in request.resource.data) || (request.resource.data.qrName is string && request.resource.data.qrName.size() <= 60))
+        && (!('message' in request.resource.data) || (request.resource.data.message is string && request.resource.data.message.size() <= 100))
+        && getAfter(/databases/$(database)/documents/calls/$(request.auth.uid)).data.get('logId', '') == logId;
+
+      allow update:
+        // yönetici / görevli: açık çağrıyı "ilgilenildi" yapar
+        if ((isAdmin() || isStaff())
+          && resource.data.status == 'open'
+          && request.resource.data.status == 'done'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'handledAt', 'handledBy']))
+        // çağıran: açık çağrısını iptal eder
+        || (signedIn() && resource.data.ownerUid == request.auth.uid
+          && resource.data.status == 'open'
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
 
       allow delete: if isAdmin();
     }

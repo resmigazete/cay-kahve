@@ -395,3 +395,11 @@ body.is-offline .sticky-head { top: calc(96px + env(safe-area-inset-top, 0px)); 
 /* Misafir "sipariş alındı" ekranı: ad ve yer öne çıkar */
 .guest-name { font-size: 2rem; font-weight: 800; line-height: 1.15; margin: 6px 0 2px; overflow-wrap: anywhere; }
 .guest-place { font-size: 1.15rem; font-weight: 600; color: var(--brand); margin-bottom: 10px; overflow-wrap: anywhere; }
+
+/* Yönetici: çağrı geçmişi */
+.call-log .call-time { font-weight: 800; min-width: 48px; font-variant-numeric: tabular-nums; }
+.call-log.stale { border-color: #f0b4b4; background: #fef2f2; }
+.call-state { font-size: .8rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #e2e8f0; color: #334155; white-space: nowrap; }
+.call-state.s-open { background: #fde68a; color: #78350f; }
+.call-state.s-stale { background: #dc2626; color: #fff; }
+.call-state.s-done { background: #dcfce7; color: #166534; }
