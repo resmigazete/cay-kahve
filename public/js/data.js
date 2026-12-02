@@ -1,6 +1,6 @@
 // Ortak veri yardımcıları: durumlar, varsayılan menü, sipariş oluşturma / güncelleme.
 import {
-  auth, db, collection, doc, runTransaction, serverTimestamp, updateDoc, setDoc
+  auth, db, collection, doc, runTransaction, serverTimestamp, updateDoc, setDoc, writeBatch, getDoc
 } from './firebase.js';
 import { dayKey } from './util.js';
 
@@ -102,7 +102,10 @@ export function callStaff({ identity, message }) {
   const user = auth.currentUser;
   if (!user) throw new Error('Oturum açılamadı');
   const msg = String(message || '').trim().slice(0, 100);
-  return setDoc(doc(db, 'calls', user.uid), {
+  // Çağrı geçmişi: her çağrı /callLog altında ayrı kayıt olur (ezilmez). Aynı işlemde yazılır;
+  // kurallar kaydı, hız sınırı olan /calls belgesine bağlar (spam birikmez).
+  const logRef = doc(collection(db, 'callLog'));
+  const base = {
     ownerUid: user.uid,
     name: identity.name,
     customerType: identity.type,
@@ -110,18 +113,31 @@ export function callStaff({ identity, message }) {
     ...(msg ? { message: msg } : {}),
     status: 'open',
     createdAt: serverTimestamp()
-  });
+  };
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'calls', user.uid), { ...base, logId: logRef.id });
+  batch.set(logRef, { ...base, dayKey: dayKey() });
+  return batch.commit();
 }
 
-export function cancelCall() {
+export async function cancelCall() {
   const user = auth.currentUser;
-  if (!user) return Promise.resolve();
-  return updateDoc(doc(db, 'calls', user.uid), { status: 'cancelled' });
+  if (!user) return;
+  const ref = doc(db, 'calls', user.uid);
+  const logId = (await getDoc(ref)).data()?.logId;
+  const batch = writeBatch(db);
+  batch.update(ref, { status: 'cancelled' });
+  if (logId) batch.update(doc(db, 'callLog', logId), { status: 'cancelled' });
+  return batch.commit();
 }
 
-// Yönetici / görevli: çağrıya bakıldı.
-export function answerCall(callId, by) {
-  return updateDoc(doc(db, 'calls', callId), { status: 'done', handledAt: serverTimestamp(), handledBy: by || '' });
+// Yönetici / görevli: çağrıya bakıldı. (logId varsa geçmiş kaydı da güncellenir)
+export function answerCall(callId, by, logId) {
+  const patch = { status: 'done', handledAt: serverTimestamp(), handledBy: by || '' };
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'calls', callId), patch);
+  if (logId) batch.update(doc(db, 'callLog', logId), patch);
+  return batch.commit();
 }
 
 // Sipariş sahibi: yalnızca "yeni" siparişini iptal edebilir (güvenlik kuralıyla da zorunlu).
