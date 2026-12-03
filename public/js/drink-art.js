@@ -83,7 +83,7 @@ function waterBottle() {
 
 // Cam şişe (soda / maden suyu): taç kapak, etiket, kabarcıklar
 const BOTTLE_BODY = 'M28.5 8H35.5V18C35.5 22 42 24 42 31V50Q42 54 38 54H26Q22 54 22 50V31C22 24 28.5 22 28.5 18Z';
-function bottle(liquid = '#bfe6f2', fizzy = true) {
+function bottle(liquid = '#9ed9a8', fizzy = true, extra = '', cap = BRAND) {
   const id = 'dg' + (++seq);
   return `<ellipse cx="32" cy="55" rx="13" ry="2.4" fill="${SHADOW}"/>` +
     `<defs><clipPath id="${id}"><path d="${BOTTLE_BODY}"/></clipPath></defs>` +
@@ -95,8 +95,8 @@ function bottle(liquid = '#bfe6f2', fizzy = true) {
     (fizzy ? '<g fill="#fff" fill-opacity=".85"><circle cx="31" cy="25.5" r="1.1"/><circle cx="35" cy="28.5" r="1.3"/><circle cx="27.6" cy="31" r="1"/><circle cx="32.4" cy="21.4" r=".9"/><circle cx="37.5" cy="32" r=".9"/></g>' : '') +
     `<path d="${BOTTLE_BODY}" fill="none" stroke="${OUT}" stroke-width="1.6" stroke-linejoin="round"/>` +
     '<path d="M30.2 10.5v6.5M26.8 31c0-3 1.6-5 2.6-7" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" opacity=".8"/>' +
-    `<rect x="27" y="4" width="10" height="4.6" rx="1.4" fill="${BRAND}" stroke="#0b5e57" stroke-width="1"/>` +
-    '<path d="M29 4.8v3M32 4.8v3M35 4.8v3" stroke="#fff" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>';
+    `<rect x="27" y="4" width="10" height="4.6" rx="1.4" fill="${cap}" stroke="${cap}" stroke-width="1"/>` +
+    '<path d="M29 4.8v3M32 4.8v3M35 4.8v3" stroke="#fff" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>' + extra;
 }
 
 // Soğuk içecek bardağı: buzlu, dumansız; isteğe bağlı pipet ve süs
@@ -130,11 +130,29 @@ function ayranCup() {
     '<path d="M44 11l5-4.5 2.5 3-4 3" fill="#dfe7ea" stroke="#9fb0b5" stroke-width="1.2" stroke-linejoin="round"/>';
 }
 
+// Şişe süsleri: şalgamda acı biber, vişne suyunda vişne
+const PEPPER = '<g transform="translate(46 36)"><path d="M2 2C9 3 10 12 2 18C4 12 -2 9 -2 5C-2 2 0 1 2 2Z" fill="#e0332b"/><path d="M0 2C0-1 2-3 5-3" fill="none" stroke="#3f8f45" stroke-width="2" stroke-linecap="round"/></g>';
+const CHERRY = '<g transform="translate(47 40)"><path d="M-2 7C-1 0 3-4 8-6M7 8C6 2 7-3 8-6" fill="none" stroke="#4f8f3f" stroke-width="1.5" stroke-linecap="round"/><circle cx="-2" cy="10" r="4.6" fill="#c4122f"/><circle cx="7.5" cy="11" r="4.6" fill="#e0243f"/><circle cx="-3.5" cy="8.5" r="1.2" fill="#fff" fill-opacity=".6"/></g>';
+
+// Milkshake: uzun bardak, krema, pipet ve kiraz
+function milkshake(color) {
+  return `<ellipse cx="32" cy="55" rx="12" ry="2.4" fill="${SHADOW}"/>` +
+    '<path d="M35 24L42 4H48" fill="none" stroke="#e0485a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+    `<path d="M20 24H44L39.5 47H24.5Z" fill="${color}" stroke="${OUT}" stroke-width="1.6" stroke-linejoin="round"/>` +
+    `<path d="M30 47h4v6h-4Z" fill="#fff" stroke="${OUT}" stroke-width="1.4"/><path d="M23 54h18" stroke="${OUT}" stroke-width="2.4" stroke-linecap="round"/>` +
+    '<path d="M19 24C17 19 22 16 25 18C25 12 33 10 35 15C39 12 45 16 43 19C47 19 47 24 45 24Z" fill="#fffaf0" stroke="#d9cdb8" stroke-width="1.2" stroke-linejoin="round"/>' +
+    '<circle cx="27" cy="12.5" r="3.4" fill="#d6283f"/>' +
+    '<path d="M24.5 28l3 15" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".7"/>';
+}
+
 // Soğuk içecek adları; eşleşmezse null döner.
 function pickCold(n, cat) {
   const cold = /soğuk|soguk|buzlu|(^|\s)[iı]ced?(\s|$)/;
+  if (/m[iı]lk\s*-?\s*(shake|şeyk)/.test(n)) {
+    return milkshake(/çikolata|kakao|oreo/.test(n) ? '#9a6446' : /çilek/.test(n) ? '#f49ab0' : /muz/.test(n) ? '#f6df7c' : /karamel|kahve/.test(n) ? '#d3a066' : /vanilya/.test(n) ? '#f7e9c1' : '#f6b8c8');
+  }
   if (/ayran/.test(n)) return ayranCup();
-  if (/şalgam|salgam/.test(n)) return bottle('#7d1f45');
+  if (/şalgam|salgam/.test(n)) return bottle('#4a1248', false, PEPPER, '#6d2a6b');
   if (/limonata/.test(n)) return coldGlass('#f2e27a', { extra: slice('#e8c928', '#f8ee9a') });
   if (/(^|\s)(coca[ -]?)?(kola|cola)(\s|$)|pepsi/.test(n)) return coldGlass('#4a2014');
   if (/gazoz|sprite/.test(n)) return coldGlass('#d9f1ee');
@@ -144,7 +162,7 @@ function pickCold(n, cat) {
   if (/portakal(\s.*)?suyu/.test(n)) return coldGlass('#f7a21b', { extra: slice('#ee8410', '#fbb94a') });
   // Vişne ve elma suyu şişede; "vişneli soda", "vişne çayı" gibi adlar buraya düşmez
   const juice = /suyu/.test(n) || (/soğuk|soguk/.test(cat) && !/soda|maden|mineral|çay|cay/.test(n));
-  if (/vişne|visne/.test(n) && juice) return bottle('#9e1b32', false);
+  if (/vişne|visne/.test(n) && juice) return bottle('#d7263d', false, CHERRY, '#b51f33');
   if (/elma(\s.*)?suyu/.test(n)) return bottle('#e6b84a', false);
   if (/şeftali|seftali|kayısı|kayisi/.test(n) && juice) return coldGlass('#f4a24c');
   if (/meyve suyu|(nar|ananas|karışık|domates|havuç)\s+suyu/.test(n)) {
@@ -162,7 +180,7 @@ function pick(d) {
   const cat = String(d.category || '').toLocaleLowerCase('tr');
   const coldArt = pickCold(n, cat);
   if (coldArt) return coldArt;
-  if (/soda|maden|mineral/.test(n)) return bottle(/limon/.test(n) ? '#e6f0a0' : '#bfe6f2');
+  if (/soda|maden|mineral/.test(n)) return bottle(/limon/.test(n) ? '#d6ea7a' : '#9ed9a8');
   if (/elma/.test(n)) return teaGlass('#e6a93c', APPLE);
   if (/sultan/.test(n)) return teaGlass('#b52a35', FLOWER);
   if (/türk kahvesi|turk kahvesi/.test(n)) return turkishCoffee();
