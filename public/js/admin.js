@@ -10,7 +10,7 @@ import {
 } from './util.js';
 import { drinkArt } from './drink-art.js';
 import {
-  STATUS, FLOW, OPEN_STATUSES, dataOf, sortUsers, sortDrinks, categoryRank, DEFAULT_DRINKS, setOrderStatus, answerCall
+  STATUS, FLOW, OPEN_STATUSES, dataOf, sortUsers, sortDrinks, categoryRank, DEFAULT_DRINKS, setOrderStatus, answerCall, prettyPhone, normalizePhone
 } from './data.js';
 import { computeStats, itemsText, orderDrinkCount } from './stats.js';
 import { drawQr } from './qr.js';
@@ -102,7 +102,7 @@ function loginView(main) {
 // ============================================================
 const TABS = [
   ['orders', '🧾 Siparişler'], ['menu', '☕ Menü'], ['users', '👥 Kişiler'],
-  ['calls', '🛎️ Çağrılar'], ['qr', '🔳 QR Kodlar'], ['reports', '📊 Raporlar'], ['staff', '🧑‍🍳 Görevliler'], ['settings', '⚙️ Ayarlar']
+  ['calls', '🛎️ Çağrılar'], ['alerts', '🔔 Haber Ver'], ['qr', '🔳 QR Kodlar'], ['reports', '📊 Raporlar'], ['staff', '🧑‍🍳 Görevliler'], ['settings', '⚙️ Ayarlar']
 ];
 // Görevli yalnızca Siparişler sekmesini görür (asıl engel firestore.rules'taki isStaff kuralıdır).
 const STAFF_TABS = TABS.filter(([k]) => k === 'orders');
@@ -257,7 +257,7 @@ function panel(main, startTab) {
   function mountTab() {
     if (tabCleanup) { try { tabCleanup(); } catch (e) { console.error(e); } tabCleanup = null; }
     body.replaceChildren();
-    const fn = { orders: ordersTab, menu: menuTab, users: usersTab, qr: qrTab, reports: reportsTab, staff: staffTab, settings: settingsTab, calls: callsTab }[current];
+    const fn = { orders: ordersTab, menu: menuTab, users: usersTab, qr: qrTab, reports: reportsTab, staff: staffTab, settings: settingsTab, calls: callsTab, alerts: alertsTab }[current];
     tabCleanup = fn(body, P) || null;
   }
 
@@ -539,6 +539,7 @@ function ordersTab(box, P) {
 function menuTab(box) {
   const list = h('div');
   let drinks = [];
+  let waitingBy = {}; // içecekId -> bekleyen kişi sayısı
   const head = h('div', { class: 'toolbar' },
     h('button', { class: 'btn', onclick: () => drinkForm(null, drinks) }, '+ Yeni içecek'));
   box.append(head, list);
@@ -558,10 +559,22 @@ function menuTab(box) {
   }
 
   function row(d) {
+    const out = d.outOfStock === true;
+    const waiting = waitingBy[d.id] || 0;
     return h('div', { class: 'item-row' + (d.active === false ? ' off' : '') },
       h('div', { class: 'ico' }, drinkArt(d, 44)),
-      h('div', { class: 'txt' }, h('b', {}, d.name),
-        h('span', { class: 'muted small' }, (d.optionChoices?.length ? `${d.optionLabel || 'Seçenek'}: ${d.optionChoices.join(', ')}` : 'Seçenek yok'))),
+      h('div', { class: 'txt' }, h('b', {}, d.name, out ? h('span', { class: 'stock-badge' }, 'Stokta yok') : null),
+        h('span', { class: 'muted small' }, (d.optionChoices?.length ? `${d.optionLabel || 'Seçenek'}: ${d.optionChoices.join(', ')}` : 'Seçenek yok')),
+        waiting ? h('span', { class: 'muted small' }, `🔔 ${waiting} kişi haber bekliyor`) : null),
+      h('button', {
+        class: 'btn sm' + (out ? '' : ' ghost'), type: 'button', title: out ? 'Tekrar stokta' : 'Stokta yok olarak işaretle',
+        onclick: async () => {
+          try {
+            await updateDoc(doc(db, 'drinks', d.id), { outOfStock: !out });
+            if (out && waiting) toast(`Stokta olarak işaretlendi. ${waiting} kişi haber bekliyor: "Haber Ver" sekmesinden bildirin.`, 'ok', 6000);
+          } catch (err) { errToast(err); }
+        }
+      }, out ? '✓ Geldi' : 'Stok yok'),
       h('label', { class: 'switch', title: 'Aktif / Pasif' },
         h('input', { type: 'checkbox', checked: d.active !== false, onchange: async (e) => {
           try { await updateDoc(doc(db, 'drinks', d.id), { active: e.target.checked }); } catch (err) { errToast(err); }
@@ -588,7 +601,12 @@ function menuTab(box) {
   }
 
   const unsub = onSnapshot(collection(db, 'drinks'), (snap) => { drinks = snap.docs.map(dataOf); render(); }, errToast);
-  return unsub;
+  const unsubWait = onSnapshot(query(collection(db, 'stockAlerts'), where('status', '==', 'waiting')), (snap) => {
+    waitingBy = {};
+    snap.docs.forEach((x) => { const k = x.data().drinkId; waitingBy[k] = (waitingBy[k] || 0) + 1; });
+    render();
+  }, () => {});
+  return () => { unsub(); unsubWait(); };
 }
 
 function drinkForm(d, all) {
@@ -603,7 +621,8 @@ function drinkForm(d, all) {
     optionLabel: h('input', { class: 'input', value: d.optionLabel || '', placeholder: 'Örn: Şeker' }),
     optionChoices: h('input', { class: 'input', value: (d.optionChoices || []).join(', '), placeholder: 'Virgülle ayırın: Şekersiz, 1 şeker, 2 şeker' }),
     order: h('input', { class: 'input', type: 'number', value: d.order ?? (all.length + 1) }),
-    active: h('input', { type: 'checkbox', checked: d.active !== false })
+    active: h('input', { type: 'checkbox', checked: d.active !== false }),
+    outOfStock: h('input', { type: 'checkbox', checked: d.outOfStock === true })
   };
   const cats = h('datalist', { id: 'cats' }, ['Çay', 'Kahve', 'Diğer', ...new Set(all.map((x) => x.category).filter(Boolean))].map((c) => h('option', { value: c })));
   // Yüklenen fotoğraf (küçültülmüş JPEG) imageUrl alanına veri adresi olarak yazılır.
@@ -637,7 +656,7 @@ function drinkForm(d, all) {
         name, category: f.category.value.trim() || 'Diğer', icon: f.icon.value.trim(), imageUrl: photo || f.imageUrl.value.trim(),
         description: f.description.value.trim(), optionLabel: f.optionLabel.value.trim(),
         optionChoices: f.optionChoices.value.split(',').map((s) => s.trim()).filter(Boolean),
-        order: Number(f.order.value) || 0, active: f.active.checked
+        order: Number(f.order.value) || 0, active: f.active.checked, outOfStock: f.outOfStock.checked
       };
       if (data.optionChoices.length && !data.optionLabel) data.optionLabel = 'Seçenek';
       save.disabled = true;
@@ -660,8 +679,69 @@ function drinkForm(d, all) {
     h('label', { class: 'field' }, 'Seçenek başlığı (örn: Şeker)', f.optionLabel),
     h('label', { class: 'field' }, 'Seçenekler', f.optionChoices),
     h('label', { class: 'row' }, h('span', { class: 'switch' }, f.active, h('span', { class: 'slider' })), h('b', {}, 'Aktif (siparişe açık)')),
+    h('label', { class: 'row' }, h('span', { class: 'switch' }, f.outOfStock, h('span', { class: 'slider' })), h('b', {}, 'Stokta yok ("Gelince haber ver" gösterilir)')),
     save);
   const close = modal(isNew ? 'Yeni içecek' : 'İçeceği düzenle', form);
+}
+
+// ============================================================
+//  HABER VER (stokta olmayan içecek için bırakılan telefonlar)
+// ============================================================
+function waLink(phone) {
+  let n = normalizePhone(phone);
+  if (n.startsWith('00')) n = n.slice(2);
+  else if (n.startsWith('0')) n = '90' + n.slice(1);
+  else if (n.length === 10) n = '90' + n;
+  return 'https://wa.me/' + n;
+}
+
+function alertsTab(box) {
+  let alerts = [];
+  let drinks = [];
+  const list = h('div', { class: 'stack' });
+  box.append(h('p', { class: 'muted small', style: { margin: '0 0 8px' } },
+    'Stokta olmayan içecek için "Gelince haber ver"e basan kişilerin telefonları. İçecek gelince arayın ya da WhatsApp ile yazın, sonra "Haber verildi" deyin.'), list);
+
+  const date = (a) => toDate(a.createdAt)?.getTime() ?? Date.now();
+  function render() {
+    const waiting = alerts.filter((a) => a.status === 'waiting').sort((a, b) => date(a) - date(b));
+    const done = alerts.filter((a) => a.status === 'notified').sort((a, b) => date(b) - date(a)).slice(0, 20);
+    if (!waiting.length && !done.length) { list.replaceChildren(h('div', { class: 'empty' }, 'Haber bekleyen kimse yok.')); return; }
+    const byDrink = new Map();
+    waiting.forEach((a) => { if (!byDrink.has(a.drinkId)) byDrink.set(a.drinkId, []); byDrink.get(a.drinkId).push(a); });
+    const nodes = [];
+    byDrink.forEach((rows, drinkId) => {
+      const d = drinks.find((x) => x.id === drinkId);
+      const out = d ? d.outOfStock === true : false;
+      nodes.push(h('div', { class: 'group-title' }, rows[0].drinkName || d?.name || 'İçecek', ` · ${rows.length} kişi`,
+        out ? h('span', { class: 'stock-badge' }, 'Hâlâ stokta yok') : h('span', { class: 'stock-badge', style: { color: '#14532d', background: '#e6f6ec' } }, 'Stokta ✓')));
+      nodes.push(h('div', { class: 'stack' }, rows.map((a) => alertRow(a))));
+    });
+    if (done.length) {
+      nodes.push(h('div', { class: 'group-title' }, 'Haber verilenler (son 20)'));
+      nodes.push(h('div', { class: 'stack' }, done.map((a) => alertRow(a))));
+    }
+    list.replaceChildren(...nodes);
+  }
+  function alertRow(a) {
+    const isDone = a.status === 'notified';
+    return h('div', { class: 'alert-row' + (isDone ? ' done' : '') },
+      h('div', { class: 'txt' }, h('b', {}, a.name),
+        h('div', {}, h('a', { href: 'tel:+' + (normalizePhone(a.phone).startsWith('0') ? '90' + normalizePhone(a.phone).slice(1) : normalizePhone(a.phone)) }, '📞 ' + prettyPhone(a.phone))),
+        h('span', { class: 'muted small' }, `${isDone ? a.drinkName + ' · ' : ''}${fmtDayShort(dayKey(toDate(a.createdAt) || new Date()))} ${fmtTime(a.createdAt)}`)),
+      h('a', { class: 'btn sm ghost', href: waLink(a.phone), target: '_blank', rel: 'noopener' }, 'WhatsApp'),
+      isDone ? null : h('button', { class: 'btn sm ok', type: 'button', onclick: async () => {
+        try { await updateDoc(doc(db, 'stockAlerts', a.id), { status: 'notified', notifiedAt: serverTimestamp() }); } catch (e) { errToast(e); }
+      } }, '✓ Haber verildi'),
+      h('button', { class: 'icon-btn', 'aria-label': 'Sil', onclick: async () => {
+        if (!confirm(`${a.name} kaydı silinsin mi?`)) return;
+        try { await deleteDoc(doc(db, 'stockAlerts', a.id)); } catch (e) { errToast(e); }
+      } }, '🗑'));
+  }
+  const u1 = onSnapshot(collection(db, 'stockAlerts'), (snap) => { alerts = snap.docs.map(dataOf); render(); }, errToast);
+  const u2 = onSnapshot(collection(db, 'drinks'), (snap) => { drinks = snap.docs.map(dataOf); render(); }, () => {});
+  render();
+  return () => { u1(); u2(); };
 }
 
 // ============================================================

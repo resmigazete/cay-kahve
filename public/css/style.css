@@ -158,6 +158,13 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-size: .95rem; }
 .drink .desc { font-size: .8rem; color: var(--muted); }
 .drink .act { margin-top: auto; }
 .drink.off { opacity: .5; }
+.drink.stock .pic, .drink.stock .name, .drink.stock .desc { opacity: .55; }
+.stock-act { display: grid; gap: 6px; }
+.stock-out { text-align: center; font-weight: 800; font-size: .85rem; color: #9b1c1c; background: #fde8e8; border-radius: 8px; padding: 4px 6px; }
+.stock-badge { display: inline-block; font-size: .72rem; font-weight: 800; color: #9b1c1c; background: #fde8e8; border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: middle; }
+.alert-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.alert-row .txt { flex: 1; min-width: 150px; }
+.alert-row.done { opacity: .55; }
 .drink .badge {
   position: absolute; top: 8px; right: 8px; background: var(--accent); color: #fff;
   border-radius: 999px; min-width: 26px; height: 26px; display: grid; place-items: center; font-weight: 800; font-size: .85rem; padding: 0 6px;

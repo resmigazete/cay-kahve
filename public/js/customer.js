@@ -4,7 +4,7 @@ import { drinkArt } from './drink-art.js';
 import {
   db, session, collection, doc, getDoc, onSnapshot, query, where
 } from './firebase.js';
-import { STATUS, dataOf, sortUsers, categoryRank, sortDrinks, placeOrder, cancelOwnOrder, callStaff, cancelCall } from './data.js';
+import { STATUS, dataOf, sortUsers, categoryRank, sortDrinks, placeOrder, cancelOwnOrder, callStaff, cancelCall, requestStockAlert, validPhone, prettyPhone } from './data.js';
 import * as store from './store.js';
 import { cart, lineKey } from './store.js';
 import { today as holidayToday, upcoming as holidayUpcoming } from './resmi-tatiller.js';
@@ -259,6 +259,7 @@ export function orderView(main, _args, ctx) {
   let settings = {};
   let cat = null;
   let loaded = false;
+  let myAlerts = new Map(); // içecekId -> bekleyen haber-ver kaydım
 
   const banner = h('div');
   const chips = h('div', { class: 'chips' });
@@ -329,11 +330,19 @@ export function orderView(main, _args, ctx) {
   }
 
   function drinkCard(d) {
-    const avail = d.active !== false && isOpen();
+    const stockOut = d.outOfStock === true;
+    const avail = d.active !== false && isOpen() && !stockOut;
     const hasOpt = Array.isArray(d.optionChoices) && d.optionChoices.length > 0;
     const qty = cart.qtyOf(d.id);
     let action;
-    if (!avail) {
+    if (stockOut && d.active !== false) {
+      const waiting = myAlerts.has(d.id);
+      action = h('div', { class: 'stock-act' },
+        h('span', { class: 'stock-out' }, 'Stokta yok'),
+        h('button', {
+          class: 'btn sm' + (waiting ? ' ghost' : ''), style: { width: '100%' }, onclick: () => openNotify(d)
+        }, waiting ? '✓ Haber verilecek' : '🔔 Gelince haber ver'));
+    } else if (!avail) {
       action = h('button', { class: 'btn sm ghost', disabled: true, style: { width: '100%' } }, d.active === false ? 'Şu an yok' : 'Kapalı');
     } else if (hasOpt) {
       action = h('button', { class: 'btn sm', style: { width: '100%', minHeight: '46px' }, onclick: () => openSheet(d) }, qty ? 'Seçenek / ekle' : 'Seç');
@@ -349,7 +358,7 @@ export function orderView(main, _args, ctx) {
         h('span', {}, qty),
         h('button', { 'aria-label': 'Arttır', onclick: () => { cart.setQty(key, qty + 1); refresh(); } }, '+'));
     }
-    return h('div', { class: 'drink' + (avail ? '' : ' off') },
+    return h('div', { class: 'drink' + (avail ? '' : stockOut && d.active !== false ? ' stock' : ' off') },
       qty && hasOpt ? h('span', { class: 'badge' }, qty) : null,
       h('div', { class: 'pic' }, drinkArt(d, 84)),
       h('div', { class: 'name' }, d.name),
@@ -358,6 +367,42 @@ export function orderView(main, _args, ctx) {
   }
 
   function refresh() { renderGrid(); renderBar(); }
+
+  // "Gelince haber ver": telefon numarası alınır; içecek tekrar stokta olunca yönetici arar/yazar.
+  function openNotify(d) {
+    const waiting = myAlerts.get(d.id);
+    let saved = '';
+    try { saved = localStorage.getItem('cay.phone') || ''; } catch { /* yoksay */ }
+    const phone = h('input', {
+      class: 'input', type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: '20',
+      placeholder: '05xx xxx xx xx', value: waiting?.phone ? prettyPhone(waiting.phone) : saved
+    });
+    const err = h('div');
+    const send = h('button', { class: 'btn big ok', type: 'submit' }, waiting ? 'Numarayı güncelle' : 'Haber ver');
+    const form = h('form', {
+      class: 'stack',
+      onsubmit: async (e) => {
+        e.preventDefault();
+        if (!validPhone(phone.value)) { err.replaceChildren(h('div', { class: 'alert err' }, 'Lütfen geçerli bir telefon numarası girin (örn: 0532 123 45 67).')); return; }
+        send.disabled = true; send.textContent = 'Kaydediliyor…';
+        try {
+          await requestStockAlert({ drink: d, identity: id, phone: phone.value });
+          try { localStorage.setItem('cay.phone', phone.value.trim()); } catch { /* yoksay */ }
+          close();
+          toast('Tamam, ' + d.name + ' gelince haber verilecek', 'ok', 4500);
+        } catch (e2) {
+          console.error(e2);
+          send.disabled = false; send.textContent = waiting ? 'Numarayı güncelle' : 'Haber ver';
+          err.replaceChildren(h('div', { class: 'alert err' }, 'Kaydedilemedi: ' + (e2.code || e2.message)));
+        }
+      }
+    },
+      h('div', { class: 'muted' }, h('b', {}, d.name), ' şu an stokta yok. Telefon numaranızı bırakın, gelince size haber verilsin.'),
+      h('label', { class: 'field' }, 'Telefon numaranız', phone),
+      err, send);
+    const close = modal('🔔 Gelince haber ver', form);
+    setTimeout(() => phone.focus(), 50);
+  }
 
   // Sepet sayfasına gitmeden menüde açılan onay penceresi: düzenle (adet/sil), başka içecek ekle, not, gönder
   let closeConfirm = null;
@@ -436,6 +481,12 @@ export function orderView(main, _args, ctx) {
     renderBanner(); refresh();
   }, () => {});
   const uid = session.user && session.user.uid;
+  const unsubAlerts = uid
+    ? onSnapshot(query(collection(db, 'stockAlerts'), where('ownerUid', '==', uid)), (snap) => {
+        myAlerts = new Map(snap.docs.map(dataOf).filter((a) => a.status === 'waiting').map((a) => [a.drinkId, a]));
+        refresh();
+      }, () => {})
+    : () => {};
   const unsubLast = uid
     ? onSnapshot(query(collection(db, 'orders'), where('ownerUid', '==', uid)), (snap) => {
         const mine = snap.docs.map(dataOf).filter((o) => o.status !== 'cancelled'
@@ -460,7 +511,7 @@ export function orderView(main, _args, ctx) {
   document.addEventListener('click', onLeaveClick, true);
 
   renderChips(); renderBanner(); refresh();
-  return () => { if (closeConfirm) closeConfirm(); document.removeEventListener('click', onLeaveClick, true); unsubDrinks(); unsubSettings(); unsubPhoto(); unsubLast(); bar.remove(); };
+  return () => { if (closeConfirm) closeConfirm(); document.removeEventListener('click', onLeaveClick, true); unsubDrinks(); unsubSettings(); unsubPhoto(); unsubLast(); unsubAlerts(); bar.remove(); };
 }
 
 // ============================================================
