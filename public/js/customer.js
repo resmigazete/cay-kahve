@@ -371,11 +371,11 @@ export function orderView(main, _args, ctx) {
   // "Gelince haber ver": telefon numarası alınır; içecek tekrar stokta olunca yönetici arar/yazar.
   function openNotify(d) {
     const waiting = myAlerts.get(d.id);
-    let saved = '';
-    try { saved = localStorage.getItem('cay.phone') || ''; } catch { /* yoksay */ }
+    // Ortak kullanılan cihazlarda başkasının numarası görünmesin: eski kayıtlı numarayı sil, yenisini saklama
+    try { localStorage.removeItem('cay.phone'); } catch { /* yoksay */ }
     const phone = h('input', {
-      class: 'input', type: 'tel', inputmode: 'tel', autocomplete: 'tel', maxlength: '20',
-      placeholder: '05xx xxx xx xx', value: waiting?.phone ? prettyPhone(waiting.phone) : saved
+      class: 'input', type: 'tel', inputmode: 'tel', autocomplete: 'off', maxlength: '20',
+      placeholder: '05xx xxx xx xx', value: waiting?.phone ? prettyPhone(waiting.phone) : ''
     });
     const err = h('div');
     const send = h('button', { class: 'btn big ok', type: 'submit' }, waiting ? 'Numarayı güncelle' : 'Haber ver');
@@ -387,7 +387,6 @@ export function orderView(main, _args, ctx) {
         send.disabled = true; send.textContent = 'Kaydediliyor…';
         try {
           await requestStockAlert({ drink: d, identity: id, phone: phone.value });
-          try { localStorage.setItem('cay.phone', phone.value.trim()); } catch { /* yoksay */ }
           close();
           toast('Tamam, ' + d.name + ' gelince haber verilecek', 'ok', 4500);
         } catch (e2) {
