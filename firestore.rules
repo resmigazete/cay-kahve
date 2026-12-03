@@ -187,6 +187,26 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---------- Stok bildirimi ("Gelince haber ver") ----------
+    // Belge kimliği = "<uid>_<içecekId>": kişi başına içecek başına tek kayıt olur (spam birikmez).
+    // Kişi kendi kaydını yazar/okur; telefonu yalnızca yönetici görür ve "haber verildi" yapar.
+    match /stockAlerts/{alertId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+
+      allow create, update: if signedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'drinkId', 'drinkName', 'name', 'phone', 'status', 'createdAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && alertId == request.auth.uid + '_' + request.resource.data.drinkId
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.drinkName is string && request.resource.data.drinkName.size() <= 60
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+        && request.resource.data.phone is string && request.resource.data.phone.matches('^[0-9]{10,13}$');
+
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+    }
+
     // ---------- Siparişler ----------
     match /orders/{orderId} {
       // Yönetici ve görevli hepsini, diğerleri yalnızca kendi siparişlerini görür

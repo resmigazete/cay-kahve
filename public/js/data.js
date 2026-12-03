@@ -144,3 +144,26 @@ export function answerCall(callId, by, logId) {
 export function cancelOwnOrder(orderId) {
   return setOrderStatus(orderId, 'cancelled');
 }
+
+// ---------- Stokta yok: "Gelince haber ver" ----------
+// Belge kimliği = "<uid>_<içecekId>": kişi başına içecek başına tek kayıt (tekrar basınca telefon güncellenir).
+export const normalizePhone = (v) => String(v || '').replace(/\D/g, '');
+export const validPhone = (v) => { const n = normalizePhone(v); return n.length >= 10 && n.length <= 13; };
+export const prettyPhone = (v) => {
+  const n = normalizePhone(v);
+  return n.length === 11 ? `${n.slice(0, 4)} ${n.slice(4, 7)} ${n.slice(7, 9)} ${n.slice(9)}` : n;
+};
+
+export function requestStockAlert({ drink, identity, phone }) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Oturum açılamadı');
+  return setDoc(doc(db, 'stockAlerts', `${user.uid}_${drink.id}`), {
+    ownerUid: user.uid,
+    drinkId: drink.id,
+    drinkName: String(drink.name || '').slice(0, 60),
+    name: String(identity.name || '').slice(0, 60),
+    phone: normalizePhone(phone),
+    status: 'waiting',
+    createdAt: serverTimestamp()
+  });
+}
