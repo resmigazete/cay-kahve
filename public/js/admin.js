@@ -227,7 +227,7 @@ function panel(main, startTab) {
     const n = newCount();
     renderBanner();
     tabsBar.replaceChildren(...tabs.map(([k, label]) => h('button', {
-      class: 'tab' + (k === current ? ' on' : ''),
+      class: 'tab' + (k === 'alerts' ? ' tab-red' : '') + (k === current ? ' on' : ''),
       onclick: () => switchTab(k)
     }, label, k === 'orders' && n > 0 ? h('span', { class: 'cnt' }, n) : null)),
       ...(session.isAdmin ? [] : [

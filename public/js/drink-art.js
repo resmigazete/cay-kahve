@@ -151,6 +151,8 @@ function pickCold(n, cat) {
   if (/m[iı]lk\s*-?\s*(shake|şeyk)/.test(n)) {
     return milkshake(/çikolata|kakao|oreo/.test(n) ? '#9a6446' : /çilek/.test(n) ? '#f49ab0' : /muz/.test(n) ? '#f6df7c' : /karamel|kahve/.test(n) ? '#d3a066' : /vanilya/.test(n) ? '#f7e9c1' : '#f6b8c8');
   }
+  // Churchill (soda + limon): bardakta berrak soda, üstünde limon dilimi
+  if (/(ch?|ç)[uüö]r(ch?|ç)[iı]l/.test(n)) return coldGlass('#e4f4d2', { extra: slice('#e8c928', '#f8ee9a') });
   if (/ayran/.test(n)) return ayranCup();
   if (/şalgam|salgam/.test(n)) return bottle('#4a1248', false, PEPPER, '#6d2a6b');
   if (/limonata/.test(n)) return coldGlass('#f2e27a', { extra: slice('#e8c928', '#f8ee9a') });
