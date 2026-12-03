@@ -99,11 +99,56 @@ function bottle(liquid = '#bfe6f2') {
     '<path d="M29 4.8v3M32 4.8v3M35 4.8v3" stroke="#fff" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>';
 }
 
+// Soğuk içecek bardağı: buzlu, dumansız; isteğe bağlı pipet ve süs
+const TUMBLER = 'M19 13H45L41.5 51Q41.2 54 38 54H26Q22.8 54 22.5 51Z';
+function coldGlass(liquid, { straw = true, ice = true, extra = '' } = {}) {
+  const id = 'dg' + (++seq);
+  const cubes = ice
+    ? '<g fill="#fff" fill-opacity=".45" stroke="#fff" stroke-width="1"><rect x="24" y="22" width="9" height="9" rx="2" transform="rotate(-12 28.5 26.5)"/><rect x="31" y="31" width="8.5" height="8.5" rx="2" transform="rotate(16 35 35)"/></g>'
+    : '';
+  return `<ellipse cx="32" cy="55" rx="13" ry="2.4" fill="${SHADOW}"/>` +
+    (straw ? `<path d="M33 40L40 5H47" fill="none" stroke="${BRAND}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>` : '') +
+    `<defs><clipPath id="${id}"><path d="${TUMBLER}"/></clipPath></defs>` +
+    `<path d="${TUMBLER}" fill="#fff" fill-opacity=".45"/>` +
+    `<g clip-path="url(#${id})"><rect x="17" y="19" width="30" height="37" fill="${liquid}" fill-opacity=".92"/><rect x="17" y="19" width="30" height="2.6" fill="#fff" fill-opacity=".35"/>${cubes}</g>` +
+    `<path d="${TUMBLER}" fill="none" stroke="${OUT}" stroke-width="1.6" stroke-linejoin="round"/>` +
+    '<path d="M24 18l2.4 30" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".75"/>' +
+    extra;
+}
+
+const slice = (rind, flesh) =>
+  `<g transform="translate(19 15)"><circle r="7.5" fill="${rind}"/><circle r="5.6" fill="${flesh}"/>` +
+  '<path d="M0-5.6V5.6M-5.6 0H5.6M-4-4L4 4M4-4L-4 4" stroke="#fff" stroke-opacity=".8" stroke-width=".9"/></g>';
+
+// Soğuk içecek adları; eşleşmezse null döner.
+function pickCold(n, cat) {
+  const cold = /soğuk|soguk|buzlu|(^|\s)[iı]ced?(\s|$)/;
+  if (/ayran/.test(n)) return coldGlass('#fbfaf4', { straw: false, ice: false, extra: '<g fill="#fff" stroke="#cdd9d6" stroke-width=".8"><circle cx="25" cy="19" r="3"/><circle cx="31" cy="18" r="3.6"/><circle cx="38" cy="19" r="3.2"/></g>' });
+  if (/şalgam|salgam/.test(n)) return coldGlass('#7d1f45', { straw: false, ice: false });
+  if (/limonata/.test(n)) return coldGlass('#f2e27a', { extra: slice('#e8c928', '#f8ee9a') });
+  if (/(^|\s)(coca[ -]?)?(kola|cola)(\s|$)|pepsi/.test(n)) return coldGlass('#4a2014');
+  if (/gazoz|sprite/.test(n)) return coldGlass('#d9f1ee');
+  if (/fanta/.test(n)) return coldGlass('#f59a23', { extra: slice('#ee8410', '#fbb94a') });
+  if ((cold.test(n) && /çay|cay/.test(n)) || /[iı]ce ?tea/.test(n)) return coldGlass('#c9772c', { extra: slice('#e8c928', '#f8ee9a') });
+  if (cold.test(n) && /kahve|latte|americano|mocha|nescafe|neskafe/.test(n)) return coldGlass(/latte|süt|mocha/.test(n) ? '#c69a6d' : '#6b4226');
+  if (/portakal(\s.*)?suyu/.test(n)) return coldGlass('#f7a21b', { extra: slice('#ee8410', '#fbb94a') });
+  if (/vişne|visne/.test(n)) return coldGlass('#9e1b32');
+  if (/şeftali|seftali|kayısı|kayisi/.test(n)) return coldGlass('#f4a24c');
+  if (/meyve suyu|(elma|nar|ananas|karışık|domates|havuç)\s+suyu/.test(n)) {
+    const c = /elma/.test(n) ? '#e6b84a' : /nar|domates/.test(n) ? '#b8252f' : /ananas/.test(n) ? '#f5d447' : '#f28c38';
+    return coldGlass(c);
+  }
+  if (/soğuk|soguk/.test(cat) && !/soda|maden|mineral|(^|\s)su(yu)?$/.test(n)) return coldGlass('#8fd0e8');
+  return null;
+}
+
 const TEA = { light: '#f1bf63', normal: '#d9822b', strong: '#a0431a' };
 
 function pick(d) {
   const n = String(d.name || '').toLocaleLowerCase('tr');
   const cat = String(d.category || '').toLocaleLowerCase('tr');
+  const coldArt = pickCold(n, cat);
+  if (coldArt) return coldArt;
   if (/soda|maden|mineral/.test(n)) return bottle(/limon/.test(n) ? '#e6f0a0' : '#bfe6f2');
   if (/elma/.test(n)) return teaGlass('#e6a93c', APPLE);
   if (/sultan/.test(n)) return teaGlass('#b52a35', FLOWER);
