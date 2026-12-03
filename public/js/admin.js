@@ -687,20 +687,21 @@ function drinkForm(d, all) {
 // ============================================================
 //  HABER VER (stokta olmayan içecek için bırakılan telefonlar)
 // ============================================================
-function waLink(phone) {
+function waLink(phone, text) {
   let n = normalizePhone(phone);
   if (n.startsWith('00')) n = n.slice(2);
   else if (n.startsWith('0')) n = '90' + n.slice(1);
   else if (n.length === 10) n = '90' + n;
-  return 'https://wa.me/' + n;
+  return 'https://wa.me/' + n + (text ? '?text=' + encodeURIComponent(text) : '');
 }
+const waText = (a) => `Merhaba ${a.name}, istediğiniz ${a.drinkName || 'içecek'} tekrar stokta. Çay ocağından sipariş verebilirsiniz ☕`;
 
 function alertsTab(box) {
   let alerts = [];
   let drinks = [];
   const list = h('div', { class: 'stack' });
   box.append(h('p', { class: 'muted small', style: { margin: '0 0 8px' } },
-    'Stokta olmayan içecek için "Gelince haber ver"e basan kişilerin telefonları. İçecek gelince arayın ya da WhatsApp ile yazın, sonra "Haber verildi" deyin.'), list);
+    'Stokta olmayan içecek için "Gelince haber ver"e basan kişilerin telefonları. İçecek gelince "WhatsApp ile haber ver"e basın: hazır mesajla WhatsApp açılır, göndermeniz yeter.'), list);
 
   const date = (a) => toDate(a.createdAt)?.getTime() ?? Date.now();
   function render() {
@@ -729,7 +730,13 @@ function alertsTab(box) {
       h('div', { class: 'txt' }, h('b', {}, a.name),
         h('div', {}, h('a', { href: 'tel:+' + (normalizePhone(a.phone).startsWith('0') ? '90' + normalizePhone(a.phone).slice(1) : normalizePhone(a.phone)) }, '📞 ' + prettyPhone(a.phone))),
         h('span', { class: 'muted small' }, `${isDone ? a.drinkName + ' · ' : ''}${fmtDayShort(dayKey(toDate(a.createdAt) || new Date()))} ${fmtTime(a.createdAt)}`)),
-      h('a', { class: 'btn sm ghost', href: waLink(a.phone), target: '_blank', rel: 'noopener' }, 'WhatsApp'),
+      h('a', {
+        class: 'btn sm ghost', href: waLink(a.phone, waText(a)), target: '_blank', rel: 'noopener',
+        onclick: () => {
+          // WhatsApp açılınca kayıt "haber verildi" olur (tekrar yazılmasın)
+          if (!isDone) updateDoc(doc(db, 'stockAlerts', a.id), { status: 'notified', notifiedAt: serverTimestamp() }).catch(errToast);
+        }
+      }, isDone ? 'Tekrar yaz' : '💬 WhatsApp ile haber ver'),
       isDone ? null : h('button', { class: 'btn sm ok', type: 'button', onclick: async () => {
         try { await updateDoc(doc(db, 'stockAlerts', a.id), { status: 'notified', notifiedAt: serverTimestamp() }); } catch (e) { errToast(e); }
       } }, '✓ Haber verildi'),
