@@ -340,7 +340,7 @@ export function orderView(main, _args, ctx) {
       action = h('div', { class: 'stock-act' },
         h('span', { class: 'stock-out' }, 'Stokta yok'),
         h('button', {
-          class: 'btn sm' + (waiting ? ' ghost' : ''), style: { width: '100%' }, onclick: () => openNotify(d)
+          class: 'btn sm' + (waiting ? ' ghost' : ' danger'), style: { width: '100%' }, onclick: () => openNotify(d)
         }, waiting ? '✓ Haber verilecek' : '🔔 Gelince haber ver'));
     } else if (!avail) {
       action = h('button', { class: 'btn sm ghost', disabled: true, style: { width: '100%' } }, d.active === false ? 'Şu an yok' : 'Kapalı');
