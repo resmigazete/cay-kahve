@@ -83,7 +83,7 @@ function waterBottle() {
 
 // Cam şişe (soda / maden suyu): taç kapak, etiket, kabarcıklar
 const BOTTLE_BODY = 'M28.5 8H35.5V18C35.5 22 42 24 42 31V50Q42 54 38 54H26Q22 54 22 50V31C22 24 28.5 22 28.5 18Z';
-function bottle(liquid = '#bfe6f2') {
+function bottle(liquid = '#bfe6f2', fizzy = true) {
   const id = 'dg' + (++seq);
   return `<ellipse cx="32" cy="55" rx="13" ry="2.4" fill="${SHADOW}"/>` +
     `<defs><clipPath id="${id}"><path d="${BOTTLE_BODY}"/></clipPath></defs>` +
@@ -92,11 +92,67 @@ function bottle(liquid = '#bfe6f2') {
     '<rect x="20" y="35" width="24" height="11" fill="#fff"/>' +
     `<path d="M24.5 39.5q3-3.2 6 0t6 0t6 0" fill="none" stroke="${BRAND}" stroke-width="1.7" stroke-linecap="round"/>` +
     '<path d="M26 43.4h12" stroke="#b8cfcb" stroke-width="1.5" stroke-linecap="round"/></g>' +
-    '<g fill="#fff" fill-opacity=".85"><circle cx="31" cy="25.5" r="1.1"/><circle cx="35" cy="28.5" r="1.3"/><circle cx="27.6" cy="31" r="1"/><circle cx="32.4" cy="21.4" r=".9"/><circle cx="37.5" cy="32" r=".9"/></g>' +
+    (fizzy ? '<g fill="#fff" fill-opacity=".85"><circle cx="31" cy="25.5" r="1.1"/><circle cx="35" cy="28.5" r="1.3"/><circle cx="27.6" cy="31" r="1"/><circle cx="32.4" cy="21.4" r=".9"/><circle cx="37.5" cy="32" r=".9"/></g>' : '') +
     `<path d="${BOTTLE_BODY}" fill="none" stroke="${OUT}" stroke-width="1.6" stroke-linejoin="round"/>` +
     '<path d="M30.2 10.5v6.5M26.8 31c0-3 1.6-5 2.6-7" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" opacity=".8"/>' +
     `<rect x="27" y="4" width="10" height="4.6" rx="1.4" fill="${BRAND}" stroke="#0b5e57" stroke-width="1"/>` +
     '<path d="M29 4.8v3M32 4.8v3M35 4.8v3" stroke="#fff" stroke-opacity=".45" stroke-width="1" stroke-linecap="round"/>';
+}
+
+// Soğuk içecek bardağı: buzlu, dumansız; isteğe bağlı pipet ve süs
+const TUMBLER = 'M19 13H45L41.5 51Q41.2 54 38 54H26Q22.8 54 22.5 51Z';
+function coldGlass(liquid, { straw = true, ice = true, extra = '' } = {}) {
+  const id = 'dg' + (++seq);
+  const cubes = ice
+    ? '<g fill="#fff" fill-opacity=".45" stroke="#fff" stroke-width="1"><rect x="24" y="22" width="9" height="9" rx="2" transform="rotate(-12 28.5 26.5)"/><rect x="31" y="31" width="8.5" height="8.5" rx="2" transform="rotate(16 35 35)"/></g>'
+    : '';
+  return `<ellipse cx="32" cy="55" rx="13" ry="2.4" fill="${SHADOW}"/>` +
+    (straw ? `<path d="M33 40L40 5H47" fill="none" stroke="${BRAND}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>` : '') +
+    `<defs><clipPath id="${id}"><path d="${TUMBLER}"/></clipPath></defs>` +
+    `<path d="${TUMBLER}" fill="#fff" fill-opacity=".45"/>` +
+    `<g clip-path="url(#${id})"><rect x="17" y="19" width="30" height="37" fill="${liquid}" fill-opacity=".92"/><rect x="17" y="19" width="30" height="2.6" fill="#fff" fill-opacity=".35"/>${cubes}</g>` +
+    `<path d="${TUMBLER}" fill="none" stroke="${OUT}" stroke-width="1.6" stroke-linejoin="round"/>` +
+    '<path d="M24 18l2.4 30" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".75"/>' +
+    extra;
+}
+
+const slice = (rind, flesh) =>
+  `<g transform="translate(19 15)"><circle r="7.5" fill="${rind}"/><circle r="5.6" fill="${flesh}"/>` +
+  '<path d="M0-5.6V5.6M-5.6 0H5.6M-4-4L4 4M4-4L-4 4" stroke="#fff" stroke-opacity=".8" stroke-width=".9"/></g>';
+
+// Kutu ayran: folyo kapaklı beyaz bardak, mavi etiket
+function ayranCup() {
+  return `<ellipse cx="32" cy="55" rx="13" ry="2.4" fill="${SHADOW}"/>` +
+    `<path d="M18 15H46L42 51Q41.7 54 38.5 54H25.5Q22.3 54 22 51Z" fill="#fff" stroke="${OUT}" stroke-width="1.6" stroke-linejoin="round"/>` +
+    '<path d="M19.4 27.5H44.6L42.9 43H21.1Z" fill="#2f8fc4"/>' +
+    '<path d="M22.5 36.5q3.2-3.4 6.4 0t6.4 0t6.4 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>' +
+    '<rect x="15.5" y="11" width="33" height="5" rx="2" fill="#dfe7ea" stroke="#9fb0b5" stroke-width="1.2"/>' +
+    '<path d="M44 11l5-4.5 2.5 3-4 3" fill="#dfe7ea" stroke="#9fb0b5" stroke-width="1.2" stroke-linejoin="round"/>';
+}
+
+// Soğuk içecek adları; eşleşmezse null döner.
+function pickCold(n, cat) {
+  const cold = /soğuk|soguk|buzlu|(^|\s)[iı]ced?(\s|$)/;
+  if (/ayran/.test(n)) return ayranCup();
+  if (/şalgam|salgam/.test(n)) return bottle('#7d1f45');
+  if (/limonata/.test(n)) return coldGlass('#f2e27a', { extra: slice('#e8c928', '#f8ee9a') });
+  if (/(^|\s)(coca[ -]?)?(kola|cola)(\s|$)|pepsi/.test(n)) return coldGlass('#4a2014');
+  if (/gazoz|sprite/.test(n)) return coldGlass('#d9f1ee');
+  if (/fanta/.test(n)) return coldGlass('#f59a23', { extra: slice('#ee8410', '#fbb94a') });
+  if ((cold.test(n) && /çay|cay/.test(n)) || /[iı]ce ?tea/.test(n)) return coldGlass('#c9772c', { extra: slice('#e8c928', '#f8ee9a') });
+  if (cold.test(n) && /kahve|latte|americano|mocha|nescafe|neskafe/.test(n)) return coldGlass(/latte|süt|mocha/.test(n) ? '#c69a6d' : '#6b4226');
+  if (/portakal(\s.*)?suyu/.test(n)) return coldGlass('#f7a21b', { extra: slice('#ee8410', '#fbb94a') });
+  // Vişne ve elma suyu şişede; "vişneli soda", "vişne çayı" gibi adlar buraya düşmez
+  const juice = /suyu/.test(n) || (/soğuk|soguk/.test(cat) && !/soda|maden|mineral|çay|cay/.test(n));
+  if (/vişne|visne/.test(n) && juice) return bottle('#9e1b32', false);
+  if (/elma(\s.*)?suyu/.test(n)) return bottle('#e6b84a', false);
+  if (/şeftali|seftali|kayısı|kayisi/.test(n) && juice) return coldGlass('#f4a24c');
+  if (/meyve suyu|(nar|ananas|karışık|domates|havuç)\s+suyu/.test(n)) {
+    const c = /nar|domates/.test(n) ? '#b8252f' : /ananas/.test(n) ? '#f5d447' : '#f28c38';
+    return coldGlass(c);
+  }
+  if (/soğuk|soguk/.test(cat) && !/soda|maden|mineral|(^|\s)su(yu)?$/.test(n)) return coldGlass('#8fd0e8');
+  return null;
 }
 
 const TEA = { light: '#f1bf63', normal: '#d9822b', strong: '#a0431a' };
@@ -104,6 +160,8 @@ const TEA = { light: '#f1bf63', normal: '#d9822b', strong: '#a0431a' };
 function pick(d) {
   const n = String(d.name || '').toLocaleLowerCase('tr');
   const cat = String(d.category || '').toLocaleLowerCase('tr');
+  const coldArt = pickCold(n, cat);
+  if (coldArt) return coldArt;
   if (/soda|maden|mineral/.test(n)) return bottle(/limon/.test(n) ? '#e6f0a0' : '#bfe6f2');
   if (/elma/.test(n)) return teaGlass('#e6a93c', APPLE);
   if (/sultan/.test(n)) return teaGlass('#b52a35', FLOWER);
