@@ -124,7 +124,7 @@ const slice = (rind, flesh) =>
 function pickCold(n, cat) {
   const cold = /soğuk|soguk|buzlu|(^|\s)[iı]ced?(\s|$)/;
   if (/ayran/.test(n)) return coldGlass('#fbfaf4', { straw: false, ice: false, extra: '<g fill="#fff" stroke="#cdd9d6" stroke-width=".8"><circle cx="25" cy="19" r="3"/><circle cx="31" cy="18" r="3.6"/><circle cx="38" cy="19" r="3.2"/></g>' });
-  if (/şalgam|salgam/.test(n)) return coldGlass('#7d1f45', { straw: false, ice: false });
+  if (/şalgam|salgam/.test(n)) return bottle('#7d1f45');
   if (/limonata/.test(n)) return coldGlass('#f2e27a', { extra: slice('#e8c928', '#f8ee9a') });
   if (/(^|\s)(coca[ -]?)?(kola|cola)(\s|$)|pepsi/.test(n)) return coldGlass('#4a2014');
   if (/gazoz|sprite/.test(n)) return coldGlass('#d9f1ee');
