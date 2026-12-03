@@ -120,10 +120,20 @@ const slice = (rind, flesh) =>
   `<g transform="translate(19 15)"><circle r="7.5" fill="${rind}"/><circle r="5.6" fill="${flesh}"/>` +
   '<path d="M0-5.6V5.6M-5.6 0H5.6M-4-4L4 4M4-4L-4 4" stroke="#fff" stroke-opacity=".8" stroke-width=".9"/></g>';
 
+// Kutu ayran: folyo kapaklı beyaz bardak, mavi etiket
+function ayranCup() {
+  return `<ellipse cx="32" cy="55" rx="13" ry="2.4" fill="${SHADOW}"/>` +
+    `<path d="M18 15H46L42 51Q41.7 54 38.5 54H25.5Q22.3 54 22 51Z" fill="#fff" stroke="${OUT}" stroke-width="1.6" stroke-linejoin="round"/>` +
+    '<path d="M19.4 27.5H44.6L42.9 43H21.1Z" fill="#2f8fc4"/>' +
+    '<path d="M22.5 36.5q3.2-3.4 6.4 0t6.4 0t6.4 0" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>' +
+    '<rect x="15.5" y="11" width="33" height="5" rx="2" fill="#dfe7ea" stroke="#9fb0b5" stroke-width="1.2"/>' +
+    '<path d="M44 11l5-4.5 2.5 3-4 3" fill="#dfe7ea" stroke="#9fb0b5" stroke-width="1.2" stroke-linejoin="round"/>';
+}
+
 // Soğuk içecek adları; eşleşmezse null döner.
 function pickCold(n, cat) {
   const cold = /soğuk|soguk|buzlu|(^|\s)[iı]ced?(\s|$)/;
-  if (/ayran/.test(n)) return coldGlass('#fbfaf4', { straw: false, ice: false, extra: '<g fill="#fff" stroke="#cdd9d6" stroke-width=".8"><circle cx="25" cy="19" r="3"/><circle cx="31" cy="18" r="3.6"/><circle cx="38" cy="19" r="3.2"/></g>' });
+  if (/ayran/.test(n)) return ayranCup();
   if (/şalgam|salgam/.test(n)) return bottle('#7d1f45');
   if (/limonata/.test(n)) return coldGlass('#f2e27a', { extra: slice('#e8c928', '#f8ee9a') });
   if (/(^|\s)(coca[ -]?)?(kola|cola)(\s|$)|pepsi/.test(n)) return coldGlass('#4a2014');
