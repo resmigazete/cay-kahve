@@ -1,12 +1,12 @@
 :root {
-  --brand: #0f766e;
-  --brand-dark: #115e59;
-  --accent: #e09a2b;
-  --bg: #f0f6f5;
+  --brand: #0f4e8c;
+  --brand-dark: #0b3a69;
+  --accent: #c9a54e;
+  --bg: #f2f5f9;
   --card: #ffffff;
-  --text: #10302d;
-  --muted: #587571;
-  --line: #d5e5e2;
+  --text: #10233d;
+  --muted: #586b84;
+  --line: #d7e0ec;
   --ok: #16a34a;
   --err: #dc2626;
   --s-new: #2563eb;
@@ -136,7 +136,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-size: .95rem; }
   flex: 1 0 auto; text-align: center; border: 0; background: transparent; color: var(--text);
   padding: 9px 16px; border-radius: 13px; font-weight: 700; cursor: pointer; min-height: 42px;
 }
-.chip.on { background: var(--brand); color: #fff; box-shadow: 0 2px 6px rgba(15,118,110,.4); }
+.chip.on { background: var(--brand); color: #fff; box-shadow: 0 2px 6px rgba(15,78,140,.4); }
 .chip .n { opacity: .75; font-weight: 600; margin-left: 4px; }
 
 /* ---------- İçecek kartları ---------- */
@@ -149,7 +149,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-size: .95rem; }
 }
 .drink .pic { line-height: 1; display: grid; place-items: center; padding: 2px 0 4px; }
 /* İçecek illüstrasyonu / fotoğrafı (js/drink-art.js) */
-.art { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; line-height: 1; background: linear-gradient(160deg, #f3faf8, #e0efec); overflow: hidden; }
+.art { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; line-height: 1; background: linear-gradient(160deg, #f4f7fb, #e2eaf4); overflow: hidden; }
 .art svg { display: block; }
 .art-img { object-fit: cover; }
 .item-row .ico:has(.art) { width: auto; }
@@ -170,7 +170,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-size: .95rem; }
   border-radius: 999px; min-width: 26px; height: 26px; display: grid; place-items: center; font-weight: 800; font-size: .85rem; padding: 0 6px;
 }
 
-.stepper { display: inline-flex; align-items: center; gap: 4px; background: #dcefec; border-radius: 14px; padding: 4px; }
+.stepper { display: inline-flex; align-items: center; gap: 4px; background: #dfe8f4; border-radius: 14px; padding: 4px; }
 .stepper button {
   width: 44px; height: 44px; border-radius: 11px; border: 0; background: #fff; font-size: 24px; font-weight: 800; color: var(--brand); cursor: pointer;
 }
@@ -200,7 +200,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-size: .95rem; }
 .opt {
   border: 2px solid var(--line); background: #fff; border-radius: 12px; padding: 10px 14px; font-weight: 700; cursor: pointer; min-height: 46px;
 }
-.opt.on { border-color: var(--brand); background: #e3f4f1; color: var(--brand); }
+.opt.on { border-color: var(--brand); background: #e6eef8; color: var(--brand); }
 
 /* ---------- Sepet ---------- */
 .line { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -254,7 +254,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-size: .95rem; }
 .sticky-head { position: sticky; top: 56px; z-index: 10; background: var(--bg); margin-bottom: 14px; }
 .tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; background: var(--bg); padding: 6px 0; }
 .tabs::-webkit-scrollbar { display: none; }
-.tab { flex: 0 0 auto; border: 0; background: #dbebe8; border-radius: 12px; padding: 10px 14px; font-weight: 700; cursor: pointer; min-height: 44px; white-space: nowrap; }
+.tab { flex: 0 0 auto; border: 0; background: #dde7f3; border-radius: 12px; padding: 10px 14px; font-weight: 700; cursor: pointer; min-height: 44px; white-space: nowrap; }
 .tab.on { background: var(--brand); color: #fff; }
 .tab.tab-red { background: #fde2e2; color: #b91c1c; }
 .tab.tab-red.on { background: #dc2626; color: #fff; }
@@ -283,7 +283,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-size: .95rem; }
 
 .switch { position: relative; display: inline-block; width: 52px; height: 30px; flex: 0 0 auto; }
 .switch input { opacity: 0; width: 0; height: 0; }
-.slider { position: absolute; inset: 0; background: #b4cdc9; border-radius: 999px; transition: .15s; cursor: pointer; }
+.slider { position: absolute; inset: 0; background: #b6c5d9; border-radius: 999px; transition: .15s; cursor: pointer; }
 .slider::before { content: ""; position: absolute; width: 24px; height: 24px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .15s; }
 .switch input:checked + .slider { background: var(--ok); }
 .switch input:checked + .slider::before { transform: translateX(22px); }
@@ -299,7 +299,7 @@ label.field { display: grid; gap: 6px; font-weight: 600; font-size: .95rem; }
 .kpi span { color: var(--muted); font-size: .85rem; }
 .reports { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .bar-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; margin: 8px 0; font-size: .95rem; }
-.bar-row .bar { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: #e0efec; overflow: hidden; }
+.bar-row .bar { grid-column: 1 / -1; height: 8px; border-radius: 99px; background: #e2eaf4; overflow: hidden; }
 .bar-row .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
 table.t { width: 100%; border-collapse: collapse; font-size: .92rem; }
 table.t th, table.t td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
@@ -307,7 +307,7 @@ table.t td:last-child, table.t th:last-child { text-align: right; }
 
 /* ---------- Bildirim ---------- */
 #toasts { position: fixed; top: calc(70px + env(safe-area-inset-top, 0px)); left: 0; right: 0; z-index: 100; display: grid; gap: 8px; justify-items: center; pointer-events: none; padding: 0 12px; }
-.toast { background: #10302d; color: #fff; padding: 12px 16px; border-radius: 12px; font-weight: 600; max-width: 520px; box-shadow: 0 6px 20px rgba(0,0,0,.25); animation: up .18s ease-out; }
+.toast { background: #10233d; color: #fff; padding: 12px 16px; border-radius: 12px; font-weight: 600; max-width: 520px; box-shadow: 0 6px 20px rgba(0,0,0,.25); animation: up .18s ease-out; }
 .toast.ok { background: #166534; }
 .toast.err { background: #991b1b; }
 .toast.new { background: var(--s-new); font-size: 1.05rem; }
@@ -412,3 +412,7 @@ body.is-offline .sticky-head { top: calc(96px + env(safe-area-inset-top, 0px)); 
 .call-state.s-open { background: #fde68a; color: #78350f; }
 .call-state.s-stale { background: #dc2626; color: #fff; }
 .call-state.s-done { background: #dcfce7; color: #166534; }
+
+/* Kurum logosu */
+.home-logo { display: block; width: 128px; height: 128px; margin: 0 auto 8px; }
+.home-org { text-align: center; color: var(--brand); margin: 0 0 14px; }

@@ -6,7 +6,7 @@ let seq = 0;
 const OUT = '#8da6a2';      // cam / seramik kontur
 const SAUCER = '#f4f8f7';
 const SHADOW = '#e3ebe9';
-const BRAND = '#0f766e';
+const BRAND = '#0f4e8c';
 
 const steam = (dx = 0, dy = 0, op = 0.9) =>
   `<g transform="translate(${dx} ${dy})" fill="none" stroke="#b7c7c4" stroke-width="2" stroke-linecap="round" opacity="${op}">` +

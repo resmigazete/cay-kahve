@@ -55,6 +55,8 @@ export function homeView(main, _args, ctx) {
     : null;
 
   main.append(
+    h('img', { class: 'home-logo', src: 'icons/logo.png', alt: 'Ankara Üniversitesi logosu' }),
+    h('h2', { class: 'home-org' }, 'Ankara Üniversitesi'),
     banner, ...(pendingCart ? [pendingCart] : []), ...(special ? [special] : []), ...(who ? [who] : []),
     h('div', { class: 'stack' },
       h('a', { class: 'tile primary', href: id ? '#/order' : '#/who' },
@@ -224,7 +226,7 @@ export async function guestView(main, [qrId], ctx) {
       location.hash = '#/order';
     }
   },
-    h('div', { style: { fontSize: '3rem', textAlign: 'center' } }, '☕'),
+    h('img', { class: 'home-logo', src: 'icons/logo.png', alt: 'Ankara Üniversitesi logosu' }),
     h('h2', { style: { textAlign: 'center' } }, 'İçecek Siparişi'),
     qr.name ? h('p', { class: 'muted', style: { textAlign: 'center', margin: 0 } }, '📍 ' + qr.name) : null,
     h('label', { class: 'field' }, 'Adınız', input),

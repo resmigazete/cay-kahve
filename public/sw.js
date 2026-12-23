@@ -1,11 +1,11 @@
 // Basit PWA servis çalışanı: uygulama kabuğunu önbelleğe alır.
 // Firestore / Auth istekleri asla önbelleğe alınmaz (gerçek zamanlı veri).
-const CACHE = 'cay-kahve-v18';
+const CACHE = 'cay-kahve-v19';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/app.js', 'js/firebase.js', 'js/firebase-config.js', 'js/util.js', 'js/data.js',
   'js/drink-art.js', 'js/version.js', 'js/store.js', 'js/customer.js', 'js/resmi-tatiller.js', 'js/admin.js', 'js/stats.js', 'js/qr.js', 'js/push.js',
-  'icons/icon-192.png', 'icons/icon-512.png'
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/logo.png'
 ];
 
 self.addEventListener('install', (e) => {
@@ -59,7 +59,7 @@ self.addEventListener('push', (e) => {
   let p = {};
   try { p = e.data ? e.data.json() : {}; } catch { /* yoksay */ }
   const d = p.data || p.notification || p;
-  const title = d.title || '☕ Çay-Kahve';
+  const title = d.title || '☕ AÜ Çay-Kahve';
   e.waitUntil((async () => {
     // Uygulama ekranda açık ve görünürse zaten sesli uyarı çalıyor: çift ses olmasın
     const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
